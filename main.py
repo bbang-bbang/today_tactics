@@ -186,6 +186,7 @@ from team_xg import recent_form as _xg_recent_form
 from team_xg import half_split_predictiveness as _xg_predictiveness, validation_rows as _xg_validation_rows, _pearson as _xg_pearson, r_ci95 as _xg_r_ci95
 from squad_value import squad_value_table as _squad_value_table
 from team_report import rank_flow as _rank_flow, recent_form as _recent_form, formation_summary as _formation_summary, league_pace as _league_pace
+import transfer_news as _tn
 from authlib.integrations.flask_client import OAuth
 
 app = Flask(__name__)
@@ -7818,6 +7819,65 @@ def _rc_reason(n):
         return base + (f" — 가장 약한 지표: {wm} 백분위" if wm else "")
     return base + " — 상위권이라 급하지 않음, 백업·세대교체 후보" if n["rank"] <= n["n_teams"] / 2 \
         else base + " — 하위권이지만 더 급한 포지션 뒤"
+
+
+# ── 이적 소식(찌라시·오피셜) (2026-12-05) — crawlers/collect_transfer_news.py 가 만든 transfer_news.db ─────────
+# 구글 뉴스 RSS의 제목·언론사·날짜·링크만(본문 없음). 분류는 제목 키워드 규칙이라 '보도 기준' — 화면에 그렇게 표시.
+TRANSFER_NEWS_DB = os.path.join(BASE_DIR, "transfer_news.db")
+_TN_KINDS = ("official", "rumor", "renewal", "etc")
+
+
+@app.route("/api/transfer-news")
+@cached_response(ttl=1800)
+def transfer_news_api():
+    slug = (request.args.get("team") or "").strip().lower()
+    if slug not in _tn.TEAM_ALIASES:
+        return jsonify({"error": "unknown team"}), 404
+    try:
+        days = int(request.args.get("days") or 30)
+    except ValueError:
+        return jsonify({"error": "invalid days"}), 400
+    days = max(1, min(days, 90))
+    out = {"team": slug, "days": days, "available": False, "clusters": [], "counts": {k: 0 for k in _TN_KINDS},
+           "fetched_ts": None,
+           "notes": ["구글 뉴스 검색 결과의 제목·언론사·날짜·링크만 보여 줍니다(본문은 원문 링크로).",
+                     "분류(오피셜·루머·재계약)는 제목 표현 기준 — 확정 여부는 구단 발표로 확인하세요.",
+                     "같은 선수·같은 분류 기사는 7일 안이면 한 줄로 묶고 보도한 언론사 수를 표시합니다."]}
+    if not os.path.exists(TRANSFER_NEWS_DB):
+        return jsonify(out)
+    since = int(time.time()) - days * 86400
+    try:
+        conn = sqlite3.connect(f"file:{TRANSFER_NEWS_DB}?mode=ro", uri=True, timeout=10)
+        try:
+            rows = conn.execute("""SELECT title, source, url, published_ts, kind, player_id FROM news
+                                   WHERE team_slug = ? AND published_ts >= ? ORDER BY published_ts DESC LIMIT 300""",
+                                (slug, since)).fetchall()
+            fetched = conn.execute("SELECT MAX(fetched_ts) FROM news").fetchone()[0]
+        finally:
+            conn.close()
+    except sqlite3.Error:
+        return jsonify(out)
+    items = [{"title": r[0], "source": r[1], "url": _tn.safe_url(r[2]), "published_ts": r[3], "kind": r[4], "player_id": r[5]}
+             for r in rows if r[4] in _TN_KINDS and _tn.safe_url(r[2])]
+    pids = sorted({it["player_id"] for it in items if it["player_id"]})
+    names = {}
+    if pids:
+        pc = sqlite3.connect(DB_PATH)
+        try:
+            for i in range(0, len(pids), 500):
+                chunk = pids[i:i + 500]
+                for pid, nm in pc.execute("SELECT id, COALESCE(NULLIF(name_ko, ''), name) FROM players WHERE id IN ("
+                                          + ",".join("?" * len(chunk)) + ")", chunk):
+                    names[pid] = nm
+        finally:
+            pc.close()
+    for it in items:
+        it["player_name"] = names.get(it["player_id"]) if it["player_id"] else None
+    clusters = _tn.cluster(items)
+    for c in clusters:
+        out["counts"][c["lead"]["kind"]] += 1
+    out.update(available=True, clusters=clusters[:80], fetched_ts=fetched)
+    return jsonify(out)
 
 
 @app.route("/api/team-recruit")

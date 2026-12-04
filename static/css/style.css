@@ -9182,3 +9182,37 @@ body.match-strip-collapsed .flow-section-head .flow-hint { display: none; }
 .sv-notes summary:hover { color: var(--text-primary); }
 .sv-notes summary:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 .sv-card { margin-top: 12px; }
+
+/* ── 이적 소식 카드 (2026-12-05, transfer_news.js) — 분류는 글자 칩(색만으로 구분 안 함) ── */
+.rc-news:empty { display: none; }
+.tn-card { margin: 0 0 12px; padding: 8px 12px; border: 1px solid #1f2a44; border-radius: 8px; background: #111a2e; }
+.tn-sum { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; cursor: pointer; list-style: none; border-radius: 4px; padding: 2px 0; }
+.tn-sum::-webkit-details-marker { display: none; }
+.tn-sum::before { content: "▸"; color: #94a3b8; transition: transform 0.2s ease-in-out; display: inline-block; }
+.tn-card[open] > .tn-sum::before { transform: rotate(90deg); }
+.tn-sum:hover .tn-h { color: #fff; }
+.tn-sum:focus-visible, .tn-etc > summary:focus-visible, .tn-link:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.tn-h { font-size: 14px; font-weight: 700; color: #e5e7eb; transition: color 0.15s ease-in-out; }
+.tn-count { font-size: 12px; color: #cbd5e1; }
+.tn-count b { color: #fff; font-variant-numeric: tabular-nums; }
+.tn-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tn-row { display: flex; gap: 10px; align-items: flex-start; line-height: 1.5; }
+.tn-kind { flex: none; min-width: 48px; text-align: center; padding: 1px 6px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+.tn-k-official { background: #4ade80; color: #052e16; }
+.tn-k-rumor { background: #fbbf24; color: #1e293b; }
+.tn-k-renewal { background: #93c5fd; color: #0f172a; }
+.tn-k-etc { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
+.tn-main { min-width: 0; font-size: 13px; }
+.tn-player { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: rgba(96, 165, 250, 0.18); color: #bfdbfe; font-size: 12px; font-weight: 700; }
+.tn-link { color: #e5e7eb; text-decoration: none; border-radius: 2px; transition: color 0.15s ease-in-out; }
+.tn-link:hover { color: #93c5fd; text-decoration: underline; }
+.tn-link:active { color: #60a5fa; }
+.tn-ext { margin-left: 3px; font-size: 12px; color: #94a3b8; }
+.tn-meta { font-size: 12px; color: #94a3b8; }
+.tn-multi { color: #fbbf24; font-weight: 600; }
+.tn-etc { margin-top: 8px; }
+.tn-etc > summary { cursor: pointer; font-size: 12px; color: #cbd5e1; border-radius: 4px; }
+.tn-etc > summary:hover { color: #fff; }
+.tn-empty { margin: 8px 0 0; font-size: 12px; color: #94a3b8; }
+.tn-notes { margin: 10px 0 2px; padding-left: 16px; font-size: 12px; color: #94a3b8; line-height: 1.5; }
+.tn-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

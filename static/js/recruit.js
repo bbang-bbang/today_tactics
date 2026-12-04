@@ -82,6 +82,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             <span class="rc-mode-hint rc-muted" id="rc-mode-hint">${modeHint()}</span>
             <button type="button" class="rc-sl-btn" id="rc-sl-btn" aria-expanded="false" aria-controls="rc-sl-panel">★ 후보 목록 (<span class="rc-sl-n">${slCount()}</span>)</button>
         </div>
+        <div id="rc-news" class="rc-news" aria-live="polite"></div>
         <p class="rc-sl-msg" id="rc-sl-msg" role="status" aria-live="polite"></p>
         <div id="rc-sl-panel" class="rc-sl-panel" hidden></div>
         <div id="rc-body" class="rc-body"></div>`;
@@ -379,6 +380,19 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         </select></label>`;
     }
 
+    // 이적 소식(2026-12-05) — 팀이 바뀔 때만 다시 받음. 실패해도 영입 추천은 그대로
+    let _newsReq = 0;
+    function loadNews() {
+        const box = document.getElementById("rc-news");
+        if (!box || !_team || !window.ttTransferNews) return;
+        const id = ++_newsReq;
+        box.innerHTML = "";
+        fetch(`/api/transfer-news?team=${encodeURIComponent(_team)}&days=30`)
+            .then(r => r.ok ? r.json() : null)
+            .then(j => { if (id === _newsReq && j) box.innerHTML = window.ttTransferNews.html(j); })
+            .catch(() => {});
+    }
+
     function load() {
         const body = document.getElementById("rc-body");
         if (!body || !_team) return;
@@ -419,7 +433,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         el._rcBound = true;
         el.addEventListener("change", (e) => {
             const t = e.target;
-            if (t.id === "rc-team") { _team = t.value; _player = null; _squad = []; slMsg(""); refreshShortlist(); }
+            if (t.id === "rc-team") { _team = t.value; _player = null; _squad = []; slMsg(""); refreshShortlist(); loadNews(); }
             else if (t.id === "rc-scope") _f.scope = t.value;
             else if (t.id === "rc-age") _f.max_age = t.value;
             else if (t.id === "rc-mins") _f.min_minutes = t.value;
@@ -535,6 +549,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
                 _team = want;
                 el.innerHTML = controlsHtml();
                 bind(el);
+                loadNews();
                 load();
             }).catch(() => { el.innerHTML = `<div class="rc-error" role="alert">팀 목록을 불러오지 못했습니다.</div>`; });
         },

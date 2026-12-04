@@ -318,6 +318,12 @@ qa('팀 리포트 입력 검증: 숫자 아님 400 · 없는 팀 404 · K리그 
     _brief_status('/api/league/epl/team-report?team_id=abc') == 400
     and _brief_status('/api/league/epl/team-report?team_id=99999999') == 404
     and _brief_status('/api/league/kleague/team-report?team_id=1') == 400))
+d_tn = get('/api/transfer-news?team=suwon')
+qa('이적 소식: 구조·분류 4종·http 링크만·묶음 언론사 수 ≥ 1 · 잘못된 팀 404 · 잘못된 기간 400', lambda: assert_(
+    set(d_tn['counts']) == {'official', 'rumor', 'renewal', 'etc'} and isinstance(d_tn['clusters'], list)
+    and all(c['lead']['url'].startswith(('http://', 'https://')) and c['n_sources'] >= 1 for c in d_tn['clusters'])
+    and (sum(d_tn['counts'].values()) == len(d_tn['clusters']) or len(d_tn['clusters']) == 80)
+    and _brief_status('/api/transfer-news?team=zz') == 404 and _brief_status('/api/transfer-news?team=suwon&days=x') == 400))
 d_mvk = get('/api/team-recruit?team=suwon&max_value=1000000')
 qa('국내 후보 시장가치 상한', lambda: assert_(
     all(c['market_value'] is None or c['market_value'] <= 1000000 for n in d_mvk['needs'] for c in n['candidates'])
