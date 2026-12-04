@@ -302,7 +302,11 @@ qa('K리그 팀 xG: 해외와 같은 형식·xPts·제공률·잘못된 리그 4
     and all(0 <= t['xpts'] <= 3 * t['xg_games'] for t in _kx['teams'] if t['xpts'] is not None)
     and 'r_xgd' in _kx['validation'] and _brief_status('/api/kleague-team-xg?league=k9') == 400
     and isinstance(get('/api/kleague-team-xg?league=k1')['coverage']['games'], int)))
-d_xv = get('/api/overseas-xg-validation')
+qa('팀 xG 최근 폼: xG 있는 팀은 최근 N(≤form_n)경기 xG 차·범위 정상, 없는 팀은 0경기', lambda: assert_(
+    _kx['form_n'] == 5
+    and all(1 <= t['recent_n'] <= 5 and -5 < t['recent_xg_diff'] < 5 for t in _kx['teams'] if t['xg_for'] is not None)
+    and all(t['recent_n'] == 0 and t['recent_xg_diff'] is None for t in _kx['teams'] if t['xg_for'] is None)))
+d_xv =get('/api/overseas-xg-validation')
 qa('xG 예측력 검증: 구조·r 범위 [-1,1]·합산 팀 수 = 리그별 합', lambda: assert_(
     isinstance(d_xv['leagues'], list) and d_xv['pooled']['n_teams'] == sum(l['n_teams'] for l in d_xv['leagues'])
     and all(l[k] is None or -1 <= l[k] <= 1 for l in d_xv['leagues'] + [d_xv['pooled']] for k in ('r_pts', 'r_gd', 'r_xgd', 'r_xpts'))))

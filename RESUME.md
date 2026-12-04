@@ -12,7 +12,8 @@
    - 원인: 그래프 낮음(H 180)에 1~20위 압축 · 라운드 눈금이 처음·끝뿐 · 순위 구간(유럽대항전권·강등권) 기준선 없음 · 시즌 초 출렁임.
    - 제안: 높이↑·5위 단위 가로선·5라운드 눈금·마지막 점 'N위' 라벨 / 리그별 순위 구간 띠(설정 필요) / 탭·호버 라운드 정보 / **'승점 페이스' 보기 추가(추천)** — 누적 승점을 1위·리그 평균과 겹쳐서.
    - 파일: `static/js/team_report.js`(flowSvg·compareFlowSvg), `team_report.py`(rank_flow — 누적 승점은 이미 pts 필드에 있음).
-2. **팀 xG — '그래서 어떤 인사이트?'가 중요**
+2. ✅ **(12/5 완료) 팀 xG 인사이트** — 해외리그 탭 '📈 팀 xG'·K리그 시즌 리뷰 '리그 총평' 공통(`ttXgInsight.tableHtml` 안, 표 위): 카드 5종(🔻 거품 경고·🔺 반등 후보 = 승점−xPts ±3점 + 'xPts N위 → 실제 M위' · 🎯 결정력 · 🧤 실점 억제 · 📈 최근 5경기 폼 = 최근 xG 차 − 시즌 평균 ±0.3) + xG/xGA 4분면 산점도(SVG, 중앙값 기준선, 겹치지 않는 라벨만·툴팁). API 공통 `_team_xg_payload` 에 `recent_xg_diff`·`recent_n`·`form_n`(`team_xg.recent_form`, `verify_team_xg.py`). 테스트 `tests/js/xg_insight.test.js` 182 전체 통과 · QA 203/207(실패 4 = 로컬 데이터 없음). K1 실측: 거품 서울 +6.1·전북 +3.0 / 반등 김천 −5.8·제주 −3.4(K1 xG 제공 50% — 경고 함께 표시).
+   - (원래 요청) **팀 xG — '그래서 어떤 인사이트?'가 중요**
    - 제안: 표 위 자동 해석 카드 — 🔻 거품 경고(승점−xPts 상위 → 하락 후보) · 🔺 반등 후보(하위) · **xG/xGA 4분면 산점도**(강팀·공격형·수비형·약팀) · 결정력(득점−xG)·골키퍼(실점−xGA) · 최근 5경기 xG 차 vs 시즌 평균(폼) · xPts 기준 순위 vs 실제 순위.
    - 파일: `team_xg.py`(최근 폼 집계 추가), `static/js/xg_insight.js`(tableHtml 위 카드·SVG 산점도 — dataviz 스킬 참고), 해외 `/api/league/<code>/team-xg`·K리그 `/api/kleague-team-xg` 공통 `_team_xg_payload`.
 3. **스쿼드 가치 — 상대 비교라 애매**

@@ -89,6 +89,22 @@ def team_xg_table(games, min_games=1):
     return out
 
 
+def recent_form(games, n=5):
+    """최근 폼 (2026-12-05) — 팀마다 날짜순 마지막 n경기(양 팀 xG 정상 경기만)의 경기당 xG 차.
+    games = _team_xg_games 12필드 행(마지막 = date_ts). 반환 {team_id: {"n": 경기 수, "xg_diff": 평균}}."""
+    by = {}
+    for g in games:
+        _eid, tid, _h, xg, *_rest, oxg = _norm(g)
+        if xg is None or oxg is None:
+            continue
+        by.setdefault(tid, []).append((g[11] if len(g) > 11 else 0, xg - oxg))
+    out = {}
+    for tid, rows in by.items():
+        last = sorted(rows, key=lambda r: r[0] or 0)[-n:]
+        out[tid] = {"n": len(last), "xg_diff": _r(sum(d for _t, d in last) / len(last))}
+    return out
+
+
 # ── xG 활용 (2026-11-25): 기대 승점 · 예측력 검증 ─────────────────────
 def _pois(lam, k_max):
     import math

@@ -182,6 +182,7 @@ def invalidate_api_cache():
 from flask import Flask, render_template, jsonify, request, session, redirect, url_for
 from overseas_formation import player_formations as _os_player_formations, formation_family as _formation_family
 from team_xg import team_xg_table as _team_xg_table, xg_coverage as _xg_coverage, XG_MIN_GAMES as _XG_MIN_GAMES
+from team_xg import recent_form as _xg_recent_form
 from team_xg import half_split_predictiveness as _xg_predictiveness, validation_rows as _xg_validation_rows, _pearson as _xg_pearson, r_ci95 as _xg_r_ci95
 from squad_value import squad_value_table as _squad_value_table
 from team_report import rank_flow as _rank_flow, recent_form as _recent_form, formation_summary as _formation_summary
@@ -15542,11 +15543,17 @@ def league_team_xg(code):
         "박스 안 비율 = 전체 슈팅 중 페널티 박스 안 슈팅 비율"]))
 
 
+_XG_FORM_N = 5   # 인사이트 '최근 폼' 경기 수
+
+
 def _team_xg_payload(games, names, source_notes):
     """팀 xG 응답 공통(해외 리그·K리그) — 표·제공률·예측력·하이라이트·기준."""
     rows = _team_xg_table(games, min_games=_XG_MIN_GAMES)
+    form = _xg_recent_form(games, n=_XG_FORM_N)
     for r in rows:
         r["name"] = names.get(r["team_id"]) or str(r["team_id"])
+        f = form.get(r["team_id"]) if r["xg_for"] is not None else None   # 최근 폼 (2026-12-05, 인사이트 카드)
+        r["recent_xg_diff"], r["recent_n"] = (f["xg_diff"], f["n"]) if f else (None, 0)
     with_xg = [r for r in rows if r["xg_for"] is not None]
     cov = _xg_coverage(games)
     val = _xg_predictiveness(_xg_validation_rows(games), min_games=_XG_VALID_MIN_GAMES)
@@ -15558,6 +15565,7 @@ def _team_xg_payload(games, names, source_notes):
         "games": len({g[0] for g in games}),
         "coverage": cov,
         "min_games": _XG_MIN_GAMES,
+        "form_n": _XG_FORM_N,
         "validation": val,
         "highlights": {
             "best_xg_diff": with_xg[0]["name"] if with_xg else None,
@@ -15568,6 +15576,7 @@ def _team_xg_payload(games, names, source_notes):
             "득점−xG > 0 = 기대보다 많이 넣음(결정력 또는 운) · 실점−xGA < 0 = 기대보다 적게 먹음(골키퍼·수비 또는 운)",
             "xPts(기대 승점) = 경기마다 양 팀 xG 로 승·무·패 확률(독립 포아송 근사)을 구해 3·P(승)+P(무) 합산 — 승점−xPts > 0 은 경기 내용보다 승점을 많이 챙김(운 또는 결정력)",
             f"xG 지표는 xG 가 있는 경기 {_XG_MIN_GAMES}경기 이상인 팀만 — 슈팅 5개 이상인데 xG 0 인 경기는 공급자 오류로 보고 제외",
+            f"인사이트 카드: 거품 경고·반등 후보 = 승점−xPts ±3점 이상 · 최근 폼 = 마지막 {_XG_FORM_N}경기(xG 있는 경기) 경기당 xG 차와 시즌 평균의 차 — {_XG_FORM_N}경기는 표본이 작아 참고용 · 4분면 기준선 = 리그 중앙값",
         ],
     }
 

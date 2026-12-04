@@ -118,5 +118,14 @@ check("팀 10 실제 승점(xG 경기)", tx[10]["pts_x"], 3)                  # 
 check("팀 10 xPts = 두 경기 xPts 합", tx[10]["xpts"], round(xpts(2.0, 0.5) + xpts(1.0, 1.5), 2))
 check("팀 10 승점−xPts", tx[10]["pts_minus_xpts"], round(3 - tx[10]["xpts"], 2))
 check("xG 없는 팀 → xPts None", tx[30]["xpts"], None)
+# 최근 폼 (2026-12-05): 날짜순 마지막 n경기(xG 정상 경기만) 경기당 xG 차
+from team_xg import recent_form  # noqa: E402
+fg = [(i, 1, 1, 1.0 + i * 0.1, 10, None, None, 1, 0, 1.0, 10, 1000 + i) for i in range(8)]   # xG 차 0.0 → 0.7 상승
+fg += [(100 + i, 2, 1, 1.0, 10, None, None, 0, 0, 1.0, 10, 2000 + i) for i in range(3)]       # 3경기뿐
+fg += [(200, 3, 1, 0.0, 9, None, None, 0, 1, 1.0, 10, 3000)]                                   # 공급자 오류(슈팅 9·xG 0) → 제외
+fr = recent_form(fg, n=5)
+check("최근 5경기 = 날짜 마지막 5경기 평균 xG 차", fr[1], {"n": 5, "xg_diff": 0.5})
+check("경기 수 < n → 있는 만큼", fr[2], {"n": 3, "xg_diff": 0.0})
+check("오류 xG 경기만 있는 팀 → 없음", 3 in fr, False)
 print(f"\n{'OK' if not fails else 'FAIL'} — 실패 {fails}건")
 sys.exit(1 if fails else 0)

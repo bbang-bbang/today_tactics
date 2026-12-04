@@ -76,3 +76,68 @@ test("xg_team_line", () => {
   assert.match(h, /승점−xPts <b[^>]*>-2\.0<\/b>/);
   assert.equal(XI.teamLine(xd, 3), "");
 });
+
+// ── 인사이트 카드 · 4분면 산점도 (2026-12-05) ─────────────────────────
+const T = (id, name, o) => ({ team_id: id, name, xg_for: 1.4, xg_against: 1.2, xg_diff: 0.2, g_minus_xg: 0, ga_minus_xga: 0,
+  xpts: 20, pts_x: 20, pts_minus_xpts: 0, recent_xg_diff: 0.2, recent_n: 5, xg_games: 15, ...o });
+const dd = { form_n: 5, teams: [
+  T(1, "거품FC", { xpts: 18, pts_x: 27, pts_minus_xpts: 9, xg_for: 1.1, xg_against: 1.5 }),
+  T(2, "<i>반등</i>", { xpts: 26, pts_x: 19, pts_minus_xpts: -7, xg_for: 1.8, xg_against: 0.9 }),
+  T(3, "결정력", { g_minus_xg: 0.35, xg_for: 1.5, xg_against: 1.4 }),
+  T(4, "골문", { ga_minus_xga: -0.3, xg_for: 1.2, xg_against: 1.0 }),
+  T(5, "상승", { xg_diff: -0.1, recent_xg_diff: 0.6, xg_for: 1.3, xg_against: 1.4 }),
+  T(6, "하락", { xg_diff: 0.3, recent_xg_diff: -0.4, xg_for: 1.6, xg_against: 1.3 }),
+  T(7, "소표본", { pts_minus_xpts: 2.5, recent_xg_diff: 2.0, recent_n: 3 }),
+  { team_id: 8, name: "xG없음", xg_for: null },
+] };
+
+test("insights_bubble_and_rebound", () => {
+  const ins = XI.insights(dd);
+  assert.deepEqual(ins.bubble.map(x => x.name), ["거품FC"]);           // +3 이상만 (소표본 +2.5 제외)
+  assert.deepEqual(ins.rebound.map(x => x.name), ["<i>반등</i>"]);
+  assert.equal(ins.bubble[0].xpts_rank, 7);                            // xPts 18 = 7팀 중 꼴찌
+  assert.equal(ins.bubble[0].pts_rank, 1);                             // 실제 승점 27 = 1위
+});
+
+test("insights_finishing_keeper_form", () => {
+  const ins = XI.insights(dd);
+  assert.equal(ins.finish_over.name, "결정력");
+  assert.equal(ins.keeper_best.name, "골문");
+  assert.deepEqual(ins.form_up.map(x => x.name), ["상승"]);            // recent_n < 5 인 '소표본' 제외
+  assert.deepEqual(ins.form_down.map(x => x.name), ["하락"]);
+  assert.equal(ins.form_up[0].delta, 0.7);
+});
+
+test("insights_html_escapes_and_cards", () => {
+  const h = XI.insightsHtml(dd);
+  assert.match(h, /거품 경고/);
+  assert.match(h, /반등 후보/);
+  assert.match(h, /&lt;i&gt;반등/);
+  assert.doesNotMatch(h, /<i>반등/);
+  assert.match(h, /xPts 7위 → 실제 1위/);
+});
+
+test("insights_empty", () => {
+  assert.equal(XI.insightsHtml({ teams: [] }), "");
+  assert.equal(XI.insightsHtml(null), "");
+  const calm = { form_n: 5, teams: [T(1, "A", {}), T(2, "B", {}), T(3, "C", {})] };
+  assert.match(XI.insightsHtml(calm), /해당 팀 없음/);
+});
+
+test("quadrant_svg_points_and_axes", () => {
+  const s = XI.quadrantSvg(dd);
+  assert.equal((s.match(/class="xq-dot"/g) || []).length, 7);         // xG 없는 팀 제외
+  assert.match(s, /강팀/); assert.match(s, /약팀/); assert.match(s, /공격형/); assert.match(s, /수비형/);
+  assert.match(s, /role="img"/);
+  assert.doesNotMatch(s, /<i>반등/);
+  // y 축 뒤집힘: xGA 낮은 팀(반등 0.9)이 위(작은 cy)
+  const cy = (name) => Number(new RegExp(`data-team="${name}"[^>]*cy="([0-9.]+)"`).exec(s)[1]);
+  assert.ok(cy("&lt;i&gt;반등&lt;/i&gt;") < cy("거품FC"));
+});
+
+test("quadrant_svg_label_collision", () => {
+  const same = { teams: [T(1, "가", {}), T(2, "나", {}), T(3, "다", { xg_for: 2, xg_against: 0.8 })] };
+  const s = XI.quadrantSvg(same);
+  assert.equal((s.match(/class="xq-lab"/g) || []).length, 2);         // 같은 자리 두 팀 → 라벨 하나만
+  assert.equal(XI.quadrantSvg({ teams: [T(1, "A", {})] }), "");       // 3팀 미만 → 그리지 않음
+});
