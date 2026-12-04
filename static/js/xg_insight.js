@@ -147,6 +147,13 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
 
     // ── xG/xGA 4분면 산점도 (2026-12-05) — x = 경기당 xG(오른쪽 = 공격 강함), y = 경기당 xGA 뒤집음(위 = 덜 허용)
     // 기준선 = 리그 중앙값. 단일 계열이라 점 색 하나 · 라벨은 겹치지 않는 것만(나머지는 툴팁·위 표)
+    // 산점도 라벨용 짧은 이름 — 'Manchester City' → 'Man City'(앞부분만 자르면 두 맨체스터가 구별 안 됨) · 한글 8자/영문 14자 넘으면 말줄임
+    function shortName(name) {
+        const s = String(name || "").replace(/^Manchester /, "Man ").replace(/\s(FC|AFC|CF)$/, "").trim();
+        const ko = /[ㄱ-힝]/.test(s), max = ko ? 8 : 14;
+        return s.length > max ? s.slice(0, max - 1) + "…" : s;
+    }
+    const textW = (t) => [...t].reduce((w, ch) => w + (/[ㄱ-힝]/.test(ch) ? 12 : 7), 0);   // 12px 글꼴 근사 폭
     function median(a) { const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; }
     function quadrantSvg(d) {
         const rows = ((d && d.teams) || []).filter(r => r.xg_for != null && r.xg_against != null);
@@ -168,17 +175,17 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         const q = (x, y, anchor, t1, t2) => `<text class="xq-quad" x="${x}" y="${y}" text-anchor="${anchor}">${t1}<tspan class="xq-quad-s" x="${x}" dy="13">${t2}</tspan></text>`;
         const quads = q(L + pw - 6, T + 14, "end", "강팀", "많이 만들고 덜 허용") + q(L + 6, T + 14, "start", "수비형", "덜 만들고 덜 허용")
             + q(L + pw - 6, T + ph - 20, "end", "공격형", "많이 만들고 많이 허용") + q(L + 6, T + ph - 20, "start", "약팀", "덜 만들고 많이 허용");
-        // 라벨: |xG 차| 큰 팀부터 자리를 차지(극단이 먼저) — 겹치면 생략
+        // 라벨: |xG 차| 큰 팀부터 자리를 차지(극단이 먼저) — 점 오른쪽, 안 되면 왼쪽. 다른 라벨·다른 팀 점과 겹치면 생략(툴팁·표로 확인)
+        const hit = (bb, o) => bb[0] < o[2] && bb[2] > o[0] && bb[1] < o[3] && bb[3] > o[1];
+        const dotBox = rows.map(r => [X(r.xg_for) - 6, Y(r.xg_against) - 6, X(r.xg_for) + 6, Y(r.xg_against) + 6]);
         const boxes = [], labels = [];
-        rows.slice().sort((a, b) => Math.abs(b.xg_diff || 0) - Math.abs(a.xg_diff || 0)).forEach(r => {
-            const nm = String(r.name || ""), t = nm.length > 8 ? nm.slice(0, 7) + "…" : nm;
-            const w = t.length * 11 + 4, h = 14, x = X(r.xg_for) + 8, y = Y(r.xg_against) - 7;
-            const right = x + w > L + pw;
-            const bx = right ? X(r.xg_for) - 8 - w : x;
-            const bb = [bx, y, bx + w, y + h];
-            if (boxes.some(o => bb[0] < o[2] && bb[2] > o[0] && bb[1] < o[3] && bb[3] > o[1])) return;
-            boxes.push(bb);
-            labels.push(`<text class="xq-lab" x="${right ? (X(r.xg_for) - 8).toFixed(1) : x.toFixed(1)}" y="${(y + 11).toFixed(1)}" text-anchor="${right ? "end" : "start"}">${ttEsc(t)}</text>`);
+        rows.map((r, i) => [r, i]).sort((a, b) => Math.abs(b[0].xg_diff || 0) - Math.abs(a[0].xg_diff || 0)).forEach(([r, i]) => {
+            const t = shortName(r.name), w = textW(t) + 4, h = 14, cx = X(r.xg_for), y = Y(r.xg_against) - 7;
+            const free = (bb) => bb[0] >= L && bb[2] <= L + pw && !boxes.some(o => hit(bb, o)) && !dotBox.some((o, j) => j !== i && hit(bb, o));
+            const side = [["start", cx + 8, cx + 8], ["end", cx - 8 - w, cx - 8]].find(([, bx]) => free([bx, y, bx + w, y + h]));
+            if (!side) return;
+            boxes.push([side[1], y, side[1] + w, y + h]);
+            labels.push(`<text class="xq-lab" x="${side[2].toFixed(1)}" y="${(y + 11).toFixed(1)}" text-anchor="${side[0]}">${ttEsc(t)}</text>`);
         });
         const dots = rows.map(r => {
             const cx = X(r.xg_for).toFixed(1), cy = Y(r.xg_against).toFixed(1);

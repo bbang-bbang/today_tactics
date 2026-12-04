@@ -138,6 +138,30 @@ test("quadrant_svg_points_and_axes", () => {
 test("quadrant_svg_label_collision", () => {
   const same = { teams: [T(1, "가", {}), T(2, "나", {}), T(3, "다", { xg_for: 2, xg_against: 0.8 })] };
   const s = XI.quadrantSvg(same);
-  assert.equal((s.match(/class="xq-lab"/g) || []).length, 2);         // 같은 자리 두 팀 → 라벨 하나만
+  // 같은 자리 두 팀 → 오른쪽·왼쪽으로 나눠 둘 다 표시 (라벨끼리 겹치지 않음)
+  assert.equal((s.match(/class="xq-lab"/g) || []).length, 3);
+  assert.match(s, /text-anchor="start">[가나]</);
+  assert.match(s, /text-anchor="end">[가나]</);
   assert.equal(XI.quadrantSvg({ teams: [T(1, "A", {})] }), "");       // 3팀 미만 → 그리지 않음
+});
+
+test("quadrant_label_short_names_distinguishable", () => {
+  const t = { teams: [T(1, "Manchester City", { xg_for: 1.9, xg_against: 1.0 }), T(2, "Manchester United", { xg_for: 1.0, xg_against: 2.0 }),
+                      T(3, "A", { xg_for: 1.4, xg_against: 1.5 })] };
+  const s = XI.quadrantSvg(t);
+  assert.match(s, />Man City</);
+  assert.match(s, />Man United</);
+});
+
+test("quadrant_label_avoids_other_dots", () => {
+  // 라벨 자리(점 오른쪽)에 다른 팀 점이 있으면 반대편으로 옮기거나 생략 — 남의 점을 덮지 않음
+  const t = { teams: [T(1, "Chelsea", { xg_for: 1.30, xg_against: 1.50, xg_diff: 0.9 }), T(2, "B", { xg_for: 1.36, xg_against: 1.50, xg_diff: 0 }),
+                      T(3, "C", { xg_for: 2.0, xg_against: 1.0 }), T(4, "D", { xg_for: 0.8, xg_against: 2.0 })] };
+  const s = XI.quadrantSvg(t);
+  const dot = /data-team="B" cx="([0-9.]+)" cy="([0-9.]+)"/.exec(s);
+  const lab = /<text class="xq-lab" x="([0-9.]+)" y="([0-9.]+)" text-anchor="(start|end)">Chelsea</.exec(s);
+  if (lab) {
+    const x = Number(lab[1]), w = 7 * 7 + 4, x0 = lab[3] === "start" ? x : x - w, x1 = x0 + w;
+    assert.ok(!(Number(dot[1]) + 6 > x0 && Number(dot[1]) - 6 < x1), "Chelsea 라벨이 B 점을 덮음");
+  }
 });
