@@ -7196,6 +7196,29 @@ body.pr-expanded-lock {
 .rc-need-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .rc-need-head h3 { margin: 0; font-size: 14px; color: #facc15; }
 .rc-need-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 6px; }
+/* 2026-12-04 전 포지션 추천 — 우선순위 배지 · 접기(보강 아닌 포지션) · 열 제목 정렬 */
+.rc-prio-lead { margin: -4px 0 12px; color: #cbd5e1; font-size: 12px; line-height: 1.5; }
+.rc-prio-n { display: inline-block; min-width: 16px; margin-right: 2px; text-align: center; font-weight: 700; color: #cbd5e1; font-variant-numeric: tabular-nums; }
+.rc-gchip.is-need .rc-prio-n { color: #facc15; }
+.rc-need-fold > summary { list-style: none; cursor: pointer; border-radius: 4px; }
+.rc-need-fold > summary::-webkit-details-marker { display: none; }
+.rc-need-fold > summary::before { content: "▸"; color: #94a3b8; margin-right: -4px; transition: transform 0.2s ease-in-out; display: inline-block; }
+.rc-need-fold[open] > summary::before { transform: rotate(90deg); }
+.rc-need-fold > summary:hover h3 { text-decoration: underline; text-underline-offset: 3px; }
+.rc-need-fold > summary:focus-visible { outline: 2px solid #60a5fa; outline-offset: 3px; }
+.rc-prio { padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
+.rc-prio.is-weak { background: #facc15; color: #1e293b; }
+.rc-prio-tag { font-size: 12px; color: #facc15; font-weight: 600; }
+.rc-reason { flex-basis: 100%; color: #cbd5e1; font-size: 12px; line-height: 1.5; }
+.rc-need.is-minor { background: rgba(15, 25, 45, 0.3); }
+.rc-need.is-minor .rc-need-head h3 { color: #e2e8f0; }
+.rc-sort { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; white-space: nowrap; }
+.rc-sort:hover { color: #e2e8f0; }
+.rc-sort:active { color: #fff; }
+.rc-sort:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; border-radius: 2px; }
+.rc-sort.is-on { color: #facc15; }
+.rc-sort-ar { margin-left: 3px; font-size: 12px; opacity: 0.6; }
+.rc-sort.is-on .rc-sort-ar { opacity: 1; }
 .rc-k { color: #cbd5e1; font-weight: 600; min-width: 64px; }
 .rc-weak { padding: 1px 8px; border-radius: 4px; background: rgba(248, 113, 113, 0.12); color: #fecaca; }
 .rc-weak b { margin: 0 3px 0 6px; font-variant-numeric: tabular-nums; }

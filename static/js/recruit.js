@@ -143,17 +143,75 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
     function bodyHtml(d) {
         const lgLbl = d.team.league === "K1" ? "K리그1" : "K리그2";
         const strip = d.all_groups.map(n => {
-            const isNeed = d.needs.some(x => x.group === n.group);
             const rk = n.rank ? `${n.rank}/${n.n_teams}위` : "기록 없음";
-            return `<span class="rc-gchip${isNeed ? " is-need" : ""}" title="출전 시간 가중 평균 종합 점수 · ${lgLbl} ${n.n_teams}팀 중 순위">
-                ${ttEsc(n.label)} <b>${n.team_score ?? "-"}</b> <span class="rc-muted">${rk}</span>${isNeed ? " · 보강" : ""}</span>`;
+            return `<span class="rc-gchip${n.is_weak ? " is-need" : ""}" title="영입 우선순위 ${n.priority} · 출전 시간 가중 평균 종합 점수 · ${lgLbl} ${n.n_teams}팀 중 순위">
+                <span class="rc-prio-n">${n.priority}</span> ${ttEsc(n.label)} <b>${n.team_score ?? "-"}</b> <span class="rc-muted">${rk}</span>${n.is_weak ? " · 보강" : ""}</span>`;
         }).join("");
-        const needs = d.needs.map(n => needHtml(d, n)).join("") ||
-            `<p class="rc-empty">모든 포지션이 리그 상위권입니다 — 보강이 시급한 포지션이 없습니다.</p>`;
-        return `<div class="rc-strip" aria-label="포지션별 팀 강도">
-                <span class="rc-strip-lead">${ttEsc(d.team.name)} 포지션 강도 <span class="rc-muted">(${d.year} ${lgLbl} · 리그 순위)</span></span>${strip}</div>
+        const nWeak = d.needs.filter(n => n.is_weak).length;
+        const needs = d.needs.map(n => needHtml(d, n)).join("");
+        return `<div class="rc-strip" aria-label="포지션별 팀 강도 — 숫자는 영입 우선순위">
+                <span class="rc-strip-lead">${ttEsc(d.team.name)} 포지션 강도 <span class="rc-muted">(${d.year} ${lgLbl} · 리그 순위 · 숫자 = 영입 우선순위)</span></span>${strip}</div>
+            <p class="rc-prio-lead">모든 포지션을 <b>영입 우선순위</b> 순으로 보여 줍니다 — 보강이 급한 ${nWeak}개는 펼쳐 두고, 나머지는 눌러서 백업·세대교체 후보를 볼 수 있습니다. 표의 열 제목을 누르면 정렬됩니다.</p>
             ${needs}
             <details class="rc-notes"><summary>추천 기준</summary><ul>${d.notes.map(x => `<li>${ttEsc(x)}</li>`).join("")}</ul></details>`;
+    }
+
+    // ── 후보 표 정렬 (recruit_sort.js) ── 표 키별 정렬 상태 + 다시 그리는 함수. 기본(null) = 서버 순서(적합도 순)
+    const RS = () => window.ttRecruitSort;
+    let _sort = {}, _redraw = {};
+    const mvVal = (c) => (Number(c.market_value) > 0 ? Number(c.market_value) : null);
+    function sortTh(label, key, tbl, title, defDir) {
+        if (!RS()) return `<th scope="col"${title ? ` title="${ttEsc(title)}"` : ""}>${ttEsc(label)}</th>`;
+        return RS().th(label, key, tbl, _sort[tbl], title, defDir);
+    }
+    function sorted(tbl, cands, getters) {
+        const s = _sort[tbl];
+        const ranked = cands.map((c, i) => Object.assign({}, c, { _rank: i + 1 }));
+        return s && getters[s.key] && RS() ? RS().sortRows(ranked, getters[s.key], s.dir) : ranked;
+    }
+    function mvCell(c) {
+        const t = mvText(c);
+        return t ? `<td class="rc-num" title="Transfermarkt 추정 시장가치${c.mv_date ? " (" + ttEsc(c.mv_date) + " 기준)" : ""}">${ttEsc(t)}</td>`
+            : `<td class="rc-num rc-muted" title="시장가치 정보 없음">–</td>`;
+    }
+    function ctCell(c) {
+        const cu = c.contract_until;
+        if (!cu) return `<td class="rc-num rc-muted" title="계약 정보 없음">–</td>`;
+        const d = new Date(cu + "T00:00:00"), lim = new Date(); lim.setFullYear(lim.getFullYear() + 1);
+        const soon = !isNaN(d) && d >= new Date() && d <= lim;
+        return `<td class="rc-num${soon ? " rc-ct" : ""}" title="Transfermarkt 계약 만료일 ${ttEsc(cu)} (2026-06 무렵 기준, 이후 재계약 미반영)">${soon ? "⏳ " : ""}${ttEsc(cu.slice(0, 7))}</td>`;
+    }
+
+    function needTable(tbl, n) {
+        if (!n.candidates.length) return `<p class="rc-empty">조건에 맞는 후보가 없습니다 — 필터를 완화해 보세요.</p>`;
+        const focusKeys = n.weak_metrics.map(w => w.key);
+        const getters = { age: c => c.age, mins: c => c.mins, ga: c => (c.goals || 0) + (c.assists || 0), score: c => c.score,
+            fit: c => c.fit, mv: mvVal, ct: c => c.contract_until || null };
+        focusKeys.forEach(k => { getters["m:" + k] = c => (c.focus_pcts || {})[k]; });
+        const cands = sorted(tbl, n.candidates, getters);
+        const ents = keep(tbl, cands.map(c => ({ src: "kr", player_id: c.player_id, name: c.name, team: c.team, league: c.league,
+            age: c.age, mins: c.mins, goals: c.goals, assists: c.assists, detail: n.label, score: c.score, fitLabel: "적합도", fit: c.fit,
+            metrics: n.weak_metrics.map(w => ({ label: w.label, pct: c.focus_pcts[w.key] })), mode: "position", saved: today() })));
+        const rows = cands.map((c, i) => `<tr>
+                <td class="rc-idx" title="적합도 순위 ${c._rank}">${starBtn(tbl, i, ents[i])}${c._rank}</td>
+                <td><button type="button" class="rc-plink rc-name" data-rc-player="${c.player_id}">${ttEsc(c.name)}</button>
+                    <span class="rc-sub">${ttEsc(c.nationality || "")}${physHtml(c)}${c.detail_est ? " · 포지션 추정" : ""}</span></td>
+                <td>${ttEsc(c.team || "")} <span class="rc-lg rc-lg-${ttEsc(c.league)}">${ttEsc(c.league)}</span>${k1EquivHtml(c)}</td>
+                <td class="rc-num">${c.age ?? "-"}</td>
+                <td class="rc-num">${c.mins.toLocaleString()}<span class="rc-muted">분</span></td>
+                <td class="rc-num">${c.goals ?? 0}·${c.assists ?? 0}</td>
+                ${focusKeys.map(k => `<td class="rc-num">${bar(c.focus_pcts[k])}${c.focus_pcts[k] ?? "-"}</td>`).join("")}
+                <td class="rc-num">${c.score}</td>
+                <td class="rc-num rc-fit"><b>${c.fit}</b></td>
+                ${mvCell(c)}${ctCell(c)}
+            </tr>`).join("");
+        return `<table class="rc-table">
+                <thead><tr><th scope="col" title="적합도 순위 · ☆ 후보 목록에 담기">#</th><th scope="col">후보</th><th scope="col">소속</th>
+                    ${sortTh("나이", "age", tbl, "", "asc")}${sortTh("출전", "mins", tbl, "")}${sortTh("골·도움", "ga", tbl, "골+도움 합으로 정렬")}
+                    ${n.weak_metrics.map(w => sortTh(w.label, "m:" + w.key, tbl, "이 팀이 약한 지표 — 후보의 리그 내 백분위")).join("")}
+                    ${sortTh("종합", "score", tbl, "리그×포지션 백분위 종합(0~100)")}${sortTh("적합도", "fit", tbl, "종합 50% + 보강 지표 50%")}
+                    ${sortTh("시장가치", "mv", tbl, "Transfermarkt 추정 시장가치")}${sortTh("계약", "ct", tbl, "계약 만료 — 이른 순으로 정렬하면 이적료가 낮을 수 있는 후보부터", "asc")}</tr></thead>
+                <tbody>${rows}</tbody></table>`;
     }
 
     function needHtml(d, n) {
@@ -166,37 +224,22 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             : `<span class="rc-muted">없음</span>`;
         const focusKeys = n.weak_metrics.map(w => w.key);
         const tbl = "pos-" + n.group;
-        const ents = keep(tbl, n.candidates.map(c => ({ src: "kr", player_id: c.player_id, name: c.name, team: c.team, league: c.league,
-            age: c.age, mins: c.mins, goals: c.goals, assists: c.assists, detail: n.label, score: c.score, fitLabel: "적합도", fit: c.fit,
-            metrics: n.weak_metrics.map(w => ({ label: w.label, pct: c.focus_pcts[w.key] })), mode: "position", saved: today() })));
-        const rows = n.candidates.map((c, i) => `<tr>
-                <td class="rc-idx">${starBtn(tbl, i, ents[i])}${i + 1}</td>
-                <td><button type="button" class="rc-plink rc-name" data-rc-player="${c.player_id}">${ttEsc(c.name)}</button>
-                    <span class="rc-sub">${ttEsc(c.nationality || "")}${physHtml(c)}${c.detail_est ? " · 포지션 추정" : ""}${mvHtml(c)}</span></td>
-                <td>${ttEsc(c.team || "")} <span class="rc-lg rc-lg-${ttEsc(c.league)}">${ttEsc(c.league)}</span>${k1EquivHtml(c)}</td>
-                <td class="rc-num">${c.age ?? "-"}</td>
-                <td class="rc-num">${c.mins.toLocaleString()}<span class="rc-muted">분</span></td>
-                <td class="rc-num">${c.goals ?? 0}·${c.assists ?? 0}</td>
-                ${focusKeys.map(k => `<td class="rc-num">${bar(c.focus_pcts[k])}${c.focus_pcts[k] ?? "-"}</td>`).join("")}
-                <td class="rc-num">${c.score}</td>
-                <td class="rc-num rc-fit"><b>${c.fit}</b></td>
-            </tr>`).join("");
-        const table = n.candidates.length ? `<table class="rc-table">
-                <thead><tr><th scope="col" title="☆ 후보 목록에 담기">#</th><th scope="col">후보</th><th scope="col">소속</th><th scope="col">나이</th><th scope="col">출전</th><th scope="col">골·도움</th>
-                    ${n.weak_metrics.map(w => `<th scope="col" title="이 팀이 약한 지표 — 후보의 리그 내 백분위">${ttEsc(w.label)}</th>`).join("")}
-                    <th scope="col" title="리그×포지션 백분위 종합(0~100)">종합</th><th scope="col" title="종합 50% + 보강 지표 50%">적합도</th></tr></thead>
-                <tbody>${rows}</tbody></table>`
-            : `<p class="rc-empty">조건에 맞는 후보가 없습니다 — 필터를 완화해 보세요.</p>`;
-        const rk = n.rank ? `리그 ${n.rank}/${n.n_teams}위 · 팀 ${n.team_score} vs 리그 중앙 ${n.league_median}` : "해당 포지션 선수 기록 없음";
-        return `<section class="rc-need" aria-label="${ttEsc(n.label)} 보강">
-            <div class="rc-need-head"><h3>${ttEsc(n.label)}</h3><span class="rc-muted">${rk}</span></div>
-            <div class="rc-need-meta"><span class="rc-k">보강 포인트</span>${weak}</div>
+        _redraw[tbl] = () => needTable(tbl, n);
+        return `<section class="rc-need${n.is_weak ? "" : " is-minor"}" aria-label="${ttEsc(n.label)} — 영입 우선순위 ${n.priority}">
+          <details class="rc-need-fold"${n.is_weak ? " open" : ""}>
+            <summary class="rc-need-head">
+                <span class="rc-prio${n.is_weak ? " is-weak" : ""}">${n.priority}순위</span>
+                <h3>${ttEsc(n.label)}</h3>${n.is_weak ? `<span class="rc-prio-tag">보강</span>` : ""}
+                <span class="rc-reason">${ttEsc(n.reason || "")}</span>
+            </summary>
+            <div class="rc-need-meta"><span class="rc-k">${n.is_weak ? "보강 포인트" : "상대적 약점"}</span>${weak}</div>
             <div class="rc-need-meta"><span class="rc-k">현재 주전</span>${cur}</div>
-            ${table}
+            <div class="rc-tw" id="rc-tw-${ttEsc(tbl)}">${needTable(tbl, n)}</div>
             <p class="rc-pool rc-muted">조건 충족 후보 ${n.pool_size}명 중 적합도 상위 ${n.candidates.length}명${n.excluded_over_value ? ` · 시장가치 상한 초과 ${n.excluded_over_value}명 제외` : ""}${n.excluded_foot_unknown ? ` · 주발 정보 없는 ${n.excluded_foot_unknown}명 제외` : ""}</p>
             <button type="button" class="rc-os-btn" data-rc-os="${ttEsc(n.group)}" data-rc-focus="${ttEsc(focusKeys.map(k => OS_FOCUS[k]).filter(Boolean).join(","))}"
                 aria-expanded="false">🌍 해외 후보 보기 <span class="rc-muted">(유럽 1~3부·브라질·일본)</span></button>
             <div class="rc-os" id="rc-os-${ttEsc(n.group)}" aria-live="polite"></div>
+          </details>
         </section>`;
     }
 
@@ -211,20 +254,34 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         const fam = m ? (m.n ? `${m.family} ${m.n}/${m.tot}경기` : `⚠ ${m.family} 선발 경험 없음`) : "";
         return `${c.formation_main} 위주${fam ? " · " + fam : ""}`;
     }
+    const osFit = (c) => (c.factor === 1 || c.adj === c.raw ? c.raw : c.adj);
     function osHtml(d, group) {
         if (!d.candidates.length) return `<p class="rc-empty">해외 후보가 없습니다 — 데이터가 수집된 리그가 없거나 필터가 너무 좁습니다.</p>`;
-        const keys = Object.keys(d.metric_labels);
         const tbl = "os-" + group;
-        const ents = keep(tbl, d.candidates.map(c => {
+        _redraw[tbl] = () => osTable(tbl, d);
+        const tf = d.team_formation;
+        const tfLine = tf ? `<p class="rc-os-team">우리 팀 주 포메이션 <b>${ttEsc(tf.formation)}</b> <span class="rc-muted">(${ttEsc(tf.family)}, ${tf.of}경기 중 ${tf.games})</span>
+            <span class="rc-muted">— 후보 포메이션은 사실 표시만, 점수에 반영하지 않음</span></p>` : "";
+        return `${tfLine}<div class="rc-tw" id="rc-tw-${ttEsc(tbl)}">${osTable(tbl, d)}</div>
+            <p class="rc-pool rc-muted">후보 ${d.pool_size}명 중 상위 ${d.candidates.length}명${d.detail_label ? ` · ${ttEsc(d.detail_label)}${d.unlabeled ? ` (라인업 라벨 없는 ${d.unlabeled}명 제외)` : ""}` : ""}${d.filters.realistic ? ` · 상위 구단 소속 ${d.excluded_top_clubs}명 제외` : " · 상위 구단 포함"}${d.excluded_over_value ? ` · 시장가치 상한 초과 ${d.excluded_over_value}명 제외` : ""}${d.excluded_foot_unknown ? ` · 주발 정보 없는 ${d.excluded_foot_unknown}명 제외` : ""} · 보정 점수는 추정 계수 적용(검증 전, 참고용)</p>
+            <details class="rc-notes"><summary>해외 후보 기준</summary><ul>${d.notes.map(x => `<li>${ttEsc(x)}</li>`).join("")}</ul></details>`;
+    }
+    function osTable(tbl, d) {
+        const keys = Object.keys(d.metric_labels);
+        const getters = { age: c => c.age, mins: c => c.mins, ga: c => (c.goals || 0) + (c.assists || 0), raw: c => c.raw,
+            fit: osFit, mv: mvVal, ct: c => c.contract_until || null };
+        keys.forEach(k => { getters["m:" + k] = c => (c.pcts || {})[k]; });
+        const cands = sorted(tbl, d.candidates, getters);
+        const ents = keep(tbl, cands.map(c => {
             const noAdj = c.factor === 1 || c.adj === c.raw;
             return { src: "os", name: c.name, team: c.team, league: c.league, age: c.age, mins: c.mins,
                 goals: c.goals, assists: c.assists, detail: [OS_DETAIL[c.detail], c.formation_main ? c.formation_main + " 위주" : ""].filter(Boolean).join(" · "), score: c.raw,
                 fitLabel: noAdj ? "종합" : "보정", fit: noAdj ? c.raw : c.adj,
                 metrics: keys.map(k => ({ label: d.metric_labels[k], pct: c.pcts[k] })), mode: "position", saved: today() };
         }));
-        const rows = d.candidates.map((c, i) => `<tr>
-            <td class="rc-idx">${starBtn(tbl, i, ents[i])}${i + 1}</td>
-            <td><span class="rc-name">${ttEsc(c.name)}</span><span class="rc-sub">${ttEsc(c.nationality || "")}${physHtml(c)}${c.detail && OS_DETAIL[c.detail] ? ` · ${OS_DETAIL[c.detail]}${c.starts ? ` (선발 ${c.starts})` : ""}` : ""}${mvHtml(c)}</span>${osFormText(c)
+        const rows = cands.map((c, i) => `<tr>
+            <td class="rc-idx" title="보정 점수 순위 ${c._rank}">${starBtn(tbl, i, ents[i])}${c._rank}</td>
+            <td><span class="rc-name">${ttEsc(c.name)}</span><span class="rc-sub">${ttEsc(c.nationality || "")}${physHtml(c)}${c.detail && OS_DETAIL[c.detail] ? ` · ${OS_DETAIL[c.detail]}${c.starts ? ` (선발 ${c.starts})` : ""}` : ""}</span>${osFormText(c)
                 ? `<span class="rc-sub rc-os-form${c.fam_match && !c.fam_match.n ? " is-miss" : ""}"${c.fam_match ? ` title="포메이션을 확인할 수 있는 선발 ${c.fam_match.tot}경기 중 ${ttEsc(c.fam_match.family)} 계열 ${c.fam_match.n}경기 — 세부 포지션 '선발 N'과는 집계 기준이 다를 수 있음"` : ""}>${ttEsc(osFormText(c))}</span>` : ""}</td>
             <td>${ttEsc(c.team || "")} <span class="rc-lg" title="${ttEsc(c.league)}">${ttEsc(c.country || "")} ${OS_TIER[c.tier] || ""}</span>
                 <span class="rc-sub">${ttEsc(c.league)}${c.season_label ? ` · <b class="rc-os-season">${ttEsc(c.season_label)}</b>` : ""}${c.team_rank ? ` · 팀 ${c.team_rank}/${c.team_n}위` : ""}</span></td>
@@ -235,17 +292,14 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             <td class="rc-num">${c.raw}</td>
             ${c.factor === 1 || c.adj === c.raw
                 ? `<td class="rc-num rc-muted" title="리그 수준 보정 없음(계수 1.0) — 종합과 같은 값">–</td>`
-                : `<td class="rc-num rc-fit" title="리그 내 점수 ${c.raw} × 리그 수준 계수 ${c.factor} (추정)"><b>${c.adj}</b></td>`}</tr>`).join("");
-        const tf = d.team_formation;
-        const tfLine = tf ? `<p class="rc-os-team">우리 팀 주 포메이션 <b>${ttEsc(tf.formation)}</b> <span class="rc-muted">(${ttEsc(tf.family)}, ${tf.of}경기 중 ${tf.games})</span>
-            <span class="rc-muted">— 후보 포메이션은 사실 표시만, 점수에 반영하지 않음</span></p>` : "";
-        return `${tfLine}<table class="rc-table"><thead><tr><th scope="col" title="☆ 후보 목록에 담기">#</th><th scope="col">후보</th><th scope="col">소속</th><th scope="col">나이</th>
-            <th scope="col">출전</th><th scope="col">골·도움</th>
-            ${keys.map(k => `<th scope="col" title="같은 리그·같은 포지션 중 백분위">${ttEsc(d.metric_labels[k])}</th>`).join("")}
-            <th scope="col" title="리그 내 종합 백분위(0~100)">종합</th><th scope="col" title="종합 × 리그 수준 추정 계수 — 참고용">보정</th></tr></thead>
-            <tbody>${rows}</tbody></table>
-            <p class="rc-pool rc-muted">후보 ${d.pool_size}명 중 상위 ${d.candidates.length}명${d.detail_label ? ` · ${ttEsc(d.detail_label)}${d.unlabeled ? ` (라인업 라벨 없는 ${d.unlabeled}명 제외)` : ""}` : ""}${d.filters.realistic ? ` · 상위 구단 소속 ${d.excluded_top_clubs}명 제외` : " · 상위 구단 포함"}${d.excluded_over_value ? ` · 시장가치 상한 초과 ${d.excluded_over_value}명 제외` : ""}${d.excluded_foot_unknown ? ` · 주발 정보 없는 ${d.excluded_foot_unknown}명 제외` : ""} · 보정 점수는 추정 계수 적용(검증 전, 참고용)</p>
-            <details class="rc-notes"><summary>해외 후보 기준</summary><ul>${d.notes.map(x => `<li>${ttEsc(x)}</li>`).join("")}</ul></details>`;
+                : `<td class="rc-num rc-fit" title="리그 내 점수 ${c.raw} × 리그 수준 계수 ${c.factor} (추정)"><b>${c.adj}</b></td>`}
+            ${mvCell(c)}${ctCell(c)}</tr>`).join("");
+        return `<table class="rc-table"><thead><tr><th scope="col" title="보정 점수 순위 · ☆ 후보 목록에 담기">#</th><th scope="col">후보</th><th scope="col">소속</th>
+            ${sortTh("나이", "age", tbl, "", "asc")}${sortTh("출전", "mins", tbl, "")}${sortTh("골·도움", "ga", tbl, "골+도움 합으로 정렬")}
+            ${keys.map(k => sortTh(d.metric_labels[k], "m:" + k, tbl, "같은 리그·같은 포지션 중 백분위")).join("")}
+            ${sortTh("종합", "raw", tbl, "리그 내 종합 백분위(0~100)")}${sortTh("보정", "fit", tbl, "종합 × 리그 수준 추정 계수 — 참고용 (계수 1.0이면 종합으로 정렬)")}
+            ${sortTh("시장가치", "mv", tbl, "Transfermarkt 추정 시장가치")}${sortTh("계약", "ct", tbl, "계약 만료 — 이른 순으로 정렬하면 이적료가 낮을 수 있는 후보부터", "asc")}</tr></thead>
+            <tbody>${rows}</tbody></table>`;
     }
     function loadOverseas(btn) {
         const box = document.getElementById("rc-os-" + btn.dataset.rcOs);
@@ -350,7 +404,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
                     _player = _squad[0].player_id;
                     return load();
                 }
-                _rows = {};
+                _rows = {}; _sort = {}; _redraw = {};
                 const inner = j.mode === "style" ? styleHtml(j) : j.mode === "similar" ? similarHtml(j) : bodyHtml(j);
                 body.innerHTML = playerPickerHtml() + inner;
             })
@@ -398,6 +452,16 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
                 const h = document.getElementById("rc-mode-hint");
                 if (h) h.textContent = modeHint();
                 load();
+                return;
+            }
+            const sb = e.target.closest("[data-rc-sort]");
+            if (sb && RS()) {      // 열 제목 정렬 — 그 표만 다시 그리고 같은 열 버튼에 포커스 복귀
+                const tbl = sb.dataset.rcTbl, key = sb.dataset.rcSort, box = document.getElementById("rc-tw-" + tbl);
+                if (!box || !_redraw[tbl]) return;
+                _sort[tbl] = RS().next(_sort[tbl], key, sb.dataset.rcDir);
+                box.innerHTML = _redraw[tbl]();
+                const again = [...box.querySelectorAll("[data-rc-sort]")].find(b => b.dataset.rcSort === key);
+                if (again) again.focus();
                 return;
             }
             if (handleShortlist(e)) return;

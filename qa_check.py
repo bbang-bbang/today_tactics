@@ -244,6 +244,12 @@ qa('영입 추천 후보는 다른 팀·조건 충족·점수 0~100', lambda: as
     all(c['team_slug'] != 'suwon' and c['mins'] >= d_rc['filters']['min_minutes'] and 0 <= c['fit'] <= 100
         for n in d_rc['needs'] for c in n['candidates'])
     and all(n['group'] in ('ST', 'W', 'AM', 'CM', 'DM', 'FB', 'CB', 'GK') for n in d_rc['needs'])))
+qa('영입 추천 전 포지션: 우선순위 1..N 연속·보강 1~3개가 앞쪽·이유 문구', lambda: assert_(
+    [n['priority'] for n in d_rc['needs']] == list(range(1, len(d_rc['needs']) + 1))
+    and 1 <= sum(n['is_weak'] for n in d_rc['needs']) <= 3
+    and all(n['is_weak'] for n in d_rc['needs'][:sum(n['is_weak'] for n in d_rc['needs'])])
+    and all(n['reason'] and 'candidates' in n for n in d_rc['needs'])
+    and len(d_rc['needs']) == len(d_rc['all_groups'])))
 qa('스카우팅 요약: 시간대·선제골 결론은 리그 평균 근거 동반', lambda: (lambda d: assert_(
     all('리그 평균' in c['evidence'] for c in d['conclusions'] if any(k in c['title'] for k in ('시간대', '선제골', '뒤집는')))))(
     get('/api/pre-match-brief?team=suwon&opp=busan&home=1')))

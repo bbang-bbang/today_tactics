@@ -7807,6 +7807,18 @@ def squad_value():
     })
 
 
+def _rc_reason(n):
+    """영입 우선순위 이유 한 줄 — 순위·약한 지표 근거 (보강 대상이 아니면 '백업·세대교체')."""
+    if n.get("team_score") is None:
+        return "이 포지션에 뛴 선수 기록이 없음 — 즉시 보강 필요"
+    wm = " · ".join(f"{w['label']} {w['pct']}" for w in (n.get("weak_metrics") or []))
+    base = f"리그 {n['rank']}/{n['n_teams']}위 (팀 {n['team_score']} vs 중앙 {n['league_median']})"
+    if n.get("is_weak"):
+        return base + (f" — 가장 약한 지표: {wm} 백분위" if wm else "")
+    return base + " — 상위권이라 급하지 않음, 백업·세대교체 후보" if n["rank"] <= n["n_teams"] / 2 \
+        else base + " — 하위권이지만 더 급한 포지션 뒤"
+
+
 @app.route("/api/team-recruit")
 @cached_response(ttl=1800)
 def team_recruit():
@@ -7909,9 +7921,15 @@ def team_recruit():
     needs.sort(key=lambda n: (n["team_score"] is not None, -(n["rank"] or 0) / max(n["n_teams"], 1)))
     weak = [n for n in needs if n["team_score"] is None or (n["rank"] and n["rank"] > n["n_teams"] / 2)]
     picked = (weak or needs[:2])[:_RC_NEEDS_MAX]
+    # 2026-12-04: 전 포지션 추천 — 모든 포지션에 우선순위(1 = 가장 약함)·보강 여부·이유를 붙이고 후보도 계산.
+    # 'needs' 는 우선순위 순 전 포지션, 보강 대상(기존 picked)은 is_weak=True 로 구분.
+    picked_g = {n["group"] for n in picked}
+    for i, n in enumerate(needs):
+        n["priority"] = i + 1
+        n["is_weak"] = n["group"] in picked_g
 
     ss_slug = {t["sofascore_id"]: t["id"] for t in TEAMS if t.get("sofascore_id")}
-    for n in picked:
+    for n in needs:
         g = n["group"]
         mine_rows = [r for r in scored if r.get("team_id") == ss and r["detail"] == g]
         tot = sum(r["mins"] or 0 for r in mine_rows)
@@ -7958,17 +7976,19 @@ def team_recruit():
         cands.sort(key=lambda c: -c["fit"])
         n["candidates"] = cands[:_RC_CANDIDATES]
         n["pool_size"] = len(cands)
+        n["reason"] = _rc_reason(n)
 
     return jsonify({
         "team": {"slug": slug, "name": info.get("short") or info.get("name"), "league": league, "primary": info.get("primary")},
         "year": year, "mode": "position", "squad": squad,
         "filters": {"scope": scope, "max_age": max_age, "min_minutes": min_mins, "max_value": mv_cap,
                     "contract_within": ct_months, "foot": foot_f},
-        "needs": picked, "all_groups": needs,
+        "needs": needs, "all_groups": needs,
         "metric_labels": _TP_METRIC_LABEL, "group_labels": {g: DETAIL_POS_LABELS.get(g, g) for g in _RC_GROUPS},
         "notes": [
             "종합 점수 = 같은 리그·같은 세부 포지션 선수 중 백분위(0~100)를 역할별 가중치로 합산 — 선수 탭 TOP 퍼포머와 같은 기준",
             "후보 적합도 = 종합 점수 50% + 이 팀이 그 포지션에서 약한 지표 2개의 백분위 50%",
+            f"영입 우선순위 = 선수 기록 없는 포지션 → 리그 내 순위가 낮은 포지션 순. 리그 하위 절반(최대 {_RC_NEEDS_MAX}개)을 '보강'으로 펼쳐 보여 주고, 나머지는 백업·세대교체용으로 접어 둠",
             "백분위는 선수가 뛴 리그 안에서 계산 — K1 팀 추천의 K2 후보는 'K1 환산'(골+도움/90 ×0.68 → K1 같은 포지션 백분위)을 함께 표시. 수비 지표는 환산 근거가 없어 미보정",
             "골키퍼 점수 = 같은 리그 GK 중 백분위: 선방률 35 · 평점 25 · 선방/90 15 · 실점/90(낮을수록) 15 · 롱볼 정확도 10",
             _TM_NOTE,
