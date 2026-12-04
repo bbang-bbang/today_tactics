@@ -185,7 +185,7 @@ from team_xg import team_xg_table as _team_xg_table, xg_coverage as _xg_coverage
 from team_xg import recent_form as _xg_recent_form
 from team_xg import half_split_predictiveness as _xg_predictiveness, validation_rows as _xg_validation_rows, _pearson as _xg_pearson, r_ci95 as _xg_r_ci95
 from squad_value import squad_value_table as _squad_value_table
-from team_report import rank_flow as _rank_flow, recent_form as _recent_form, formation_summary as _formation_summary
+from team_report import rank_flow as _rank_flow, recent_form as _recent_form, formation_summary as _formation_summary, league_pace as _league_pace
 from authlib.integrations.flask_client import OAuth
 
 app = Flask(__name__)
@@ -15513,14 +15513,20 @@ def league_team_report(code):
         if sv:
             sv = {**sv, "n_teams": sum(1 for r in svr if r["value"])}
     flow = _rank_flow(games, team_id)
+    pace = _league_pace(games)          # 승점 페이스 기준선 (2026-12-05) — 1·2위 팀 누적 승점 · 리그 평균
+    if pace:
+        for k in ("leader", "second"):
+            if pace[k]:
+                pace[k]["name"] = names.get(pace[k]["team_id"]) or str(pace[k]["team_id"])
     return jsonify({
         "league": code, "label": cfg["label"], "team": {"id": team_id, "name": names[team_id]},
         "official": official, "n_teams": len(teams) or (flow[0]["n"] if flow else None),
-        "flow": flow, "form": _recent_form(games, team_id, 5),
+        "flow": flow, "pace": pace, "form": _recent_form(games, team_id, 5),
         "xg": xg, "formations": _formation_summary(lu), "players": players[:8], "leaders": leaders,
         "squad_value": sv, "is_current": is_current,
         "stats_label": cfg.get("recruit_stats_label") if is_current and pss != latest else None,
         "notes": ["순위 흐름 = 경기 결과로 계산(승점 → 득실차 → 다득점 근사) — 리그별 세부 동점 규정과 다를 수 있어 최종 순위는 공식 순위표 기준",
+                  "승점 페이스 = '치른 경기 수' 기준 누적 승점(연기 경기로 라운드가 어긋나도 비교 가능) — 1위 팀(우리가 1위면 2위)·리그 평균(그 경기 수를 치른 팀)과 비교, 시즌 환산은 현재 경기당 승점 × 시즌 경기 수",
                   "팀 xG = API-Football 경기별 기대득점(xG 3경기 이상 팀만 순위) · 포메이션 = 선발 위치(grid)로 복원",
                   _TM_NOTE],
     })

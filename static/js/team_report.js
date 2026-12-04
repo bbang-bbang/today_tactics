@@ -11,34 +11,113 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
     const phys = (p) => [p.height ? p.height + "cm" : "", p.foot ? (FOOT[p.foot] || p.foot) : ""].filter(Boolean).join(" · ") || "-";
     const empty = (msg) => `<p class="tr-empty">${msg}</p>`;
 
-    function flowSvg(flow, n) {
-        if (!flow || !flow.length) return empty("이 시즌 종료된 경기가 없습니다.");
-        const W = 640, H = 180, L = 30, R = 10, T = 12, B = 22;
+    const rl = (p, i) => (p.round != null ? "R" + p.round : (i + 1) + "경기");
+    // 순위 축 가로선: 1위 + 5위 단위 + 꼴찌 (2026-12-05 — 1·N·중간 3개뿐이던 것)
+    const rankGrid = (N) => [1, ...Array.from({ length: Math.floor(N / 5) }, (_, i) => (i + 1) * 5), N].filter((v, i, a) => v <= N && a.indexOf(v) === i);
+
+    function rankSvg(flow, n) {
+        const W = 640, H = 240, L = 30, R = 44, T = 12, B = 24;
         const N = Math.max(n || 0, ...flow.map(p => p.rank));
         const x = (i) => L + (flow.length === 1 ? (W - L - R) / 2 : i * (W - L - R) / (flow.length - 1));
         const y = (r) => T + (N <= 1 ? 0 : (r - 1) * (H - T - B) / (N - 1));      // 1위 = 위
         const pts = flow.map((p, i) => `${x(i).toFixed(1)},${y(p.rank).toFixed(1)}`).join(" ");
-        const grid = [1, Math.ceil(N / 2), N].filter((v, i, a) => a.indexOf(v) === i)
-            .map(r => `<line x1="${L}" x2="${W - R}" y1="${y(r).toFixed(1)}" y2="${y(r).toFixed(1)}" class="tr-grid"/>`
-                + `<text x="${L - 6}" y="${(y(r) + 4).toFixed(1)}" class="tr-axis" text-anchor="end">${r}</text>`).join("");
+        const grid = rankGrid(N).map(r => `<line x1="${L}" x2="${W - R}" y1="${y(r).toFixed(1)}" y2="${y(r).toFixed(1)}" class="tr-grid"/>`
+            + `<text x="${L - 6}" y="${(y(r) + 4).toFixed(1)}" class="tr-axis" text-anchor="end">${r}</text>`).join("");
         const dots = flow.map((p, i) => {
-            const lab = `${p.round != null ? "R" + p.round : (i + 1) + "경기"} · ${p.rank}위 · ${RES[p.res] || ""} ${p.gf}-${p.ga}`;
+            const lab = `${rl(p, i)} · ${p.rank}위 · ${RES[p.res] || ""} ${p.gf}-${p.ga} · 승점 ${p.pts}`;
             return `<circle cx="${x(i).toFixed(1)}" cy="${y(p.rank).toFixed(1)}" r="4" class="tr-dot tr-dot-${ttEsc(p.res)}"><title>${ttEsc(lab)}</title></circle>`;
         }).join("");
         const first = flow[0], last = flow[flow.length - 1];
-        const xl = `<text x="${L}" y="${H - 4}" class="tr-axis">${first.round != null ? "R" + first.round : "1경기"}</text>`
-            + `<text x="${W - R}" y="${H - 4}" class="tr-axis" text-anchor="end">${last.round != null ? "R" + last.round : flow.length + "경기"}</text>`;
-        // 텍스트 요약 + 라운드별 표(키보드·화면낭독기·모바일 — SVG 툴팁은 마우스에서만 보임)
-        const rl = (p, i) => (p.round != null ? "R" + p.round : (i + 1) + "경기");
+        // x 눈금: 처음 + 5라운드(경기)마다 — 끝 쪽과 30px 이내로 붙는 눈금은 생략
+        const xt = flow.map((p, i) => ({ i, lab: rl(p, i), k: p.round != null ? p.round : i + 1 }))
+            .filter((t, j) => j === 0 || (t.k % 5 === 0 && x(t.i) - x(0) > 30))
+            .map(t => `<text x="${x(t.i).toFixed(1)}" y="${H - 6}" class="tr-axis" text-anchor="${t.i === 0 ? "start" : "middle"}">${t.lab}</text>`).join("");
+        const lastLab = `<text class="tr-last" x="${(x(flow.length - 1) + 8).toFixed(1)}" y="${(y(last.rank) + 4).toFixed(1)}">${last.rank}위</text>`;
+        return `<svg class="tr-flow" viewBox="0 0 ${W} ${H}" role="img" aria-label="라운드별 순위 흐름: ${first.rank}위에서 ${last.rank}위">${grid}`
+            + `<polyline points="${pts}" class="tr-line"/>${dots}${xt}${lastLab}</svg>`;
+    }
+
+    // ── 승점 페이스 (2026-12-05) — '치른 경기 수' 기준 누적 승점: 우리 팀 · 1위(우리가 1위면 2위) · 리그 평균
+    function paceRef(pace, teamId) {
+        if (!pace || !pace.leader) return null;
+        const meLead = String(pace.leader.team_id) === String(teamId);
+        const ref = meLead ? pace.second : pace.leader;
+        return ref ? { ...ref, label: meLead ? "2위" : "1위" } : null;
+    }
+    function paceSvg(flow, pace, team) {
+        const ref = paceRef(pace, team && team.id), mine = flow.map(p => p.pts), avg = pace.avg || [];
+        const K = Math.max(mine.length, ref ? ref.pts.length : 0, avg.length);
+        const W = 640, H = 240, L = 34, R = 120, T = 12, B = 24, pw = W - L - R, ph = H - T - B;
+        const maxP = Math.max(3, ...mine, ...(ref ? ref.pts : []), ...avg);
+        const step = maxP > 60 ? 20 : maxP > 25 ? 10 : 5;
+        const top = Math.ceil(maxP / step) * step;
+        const x = (k) => L + (K <= 1 ? pw / 2 : (k - 1) * pw / (K - 1));            // k = 치른 경기 수(1부터)
+        const y = (v) => T + ph - v / top * ph;
+        const grid = Array.from({ length: top / step + 1 }, (_, i) => i * step).map(v =>
+            `<line x1="${L}" x2="${L + pw}" y1="${y(v).toFixed(1)}" y2="${y(v).toFixed(1)}" class="tr-grid"/>`
+            + `<text x="${L - 6}" y="${(y(v) + 4).toFixed(1)}" class="tr-axis" text-anchor="end">${v}</text>`).join("");
+        const xt = Array.from({ length: K }, (_, i) => i + 1).filter(k => k === 1 || (k % 5 === 0 && x(k) - x(1) > 30))
+            .map(k => `<text x="${x(k).toFixed(1)}" y="${H - 6}" class="tr-axis" text-anchor="${k === 1 ? "start" : "middle"}">${k}경기</text>`).join("");
+        const line = (s, cls) => s.length ? `<polyline class="trp-line ${cls}" points="${s.map((v, i) => `${x(i + 1).toFixed(1)},${y(v).toFixed(1)}`).join(" ")}"/>` : "";
+        const dots = flow.map((p, i) => `<circle class="trp-dot" cx="${x(i + 1).toFixed(1)}" cy="${y(p.pts).toFixed(1)}" r="3.5"><title>${ttEsc(`${i + 1}경기째 (${rl(p, i)}) · 승점 ${p.pts} · ${RES[p.res] || ""} ${p.gf}-${p.ga}`
+            + (ref && ref.pts[i] != null ? ` · ${ref.label} ${ref.pts[i]}` : "") + (avg[i] != null ? ` · 평균 ${avg[i]}` : ""))}</title></circle>`).join("");
+        // 선 끝 직접 라벨(색만으로 구분하지 않음) — 세로로 14px 이상 떨어지게 밀어냄
+        const ends = [[mine, (team && team.name) || "우리 팀", "trp-lab-me"], [ref ? ref.pts : [], ref ? `${ref.label} ${ref.name}` : "", "trp-lab-ref"], [avg, "리그 평균", "trp-lab-avg"]]
+            .filter(([s]) => s.length).map(([s, name, cls]) => {
+                const v = s[s.length - 1], nm = String(name);
+                return { y: y(v), x: x(s.length), txt: `${nm.length > 12 ? nm.slice(0, 11) + "…" : nm} ${Number.isInteger(v) ? v : Number(v).toFixed(1)}`, cls };
+            }).sort((a, b) => a.y - b.y);
+        ends.forEach((e, i) => { if (i && e.y - ends[i - 1].y < 14) e.y = ends[i - 1].y + 14; });
+        const labs = ends.map(e => `<text class="trp-lab ${e.cls}" x="${(e.x + 8).toFixed(1)}" y="${(e.y + 4).toFixed(1)}">${ttEsc(e.txt)}</text>`).join("");
+        return `<svg class="tr-flow" viewBox="0 0 ${W} ${H}" role="img" aria-label="${ttEsc(`경기 수별 누적 승점: ${(team && team.name) || ""} ${mine[mine.length - 1]}점`)}">`
+            + `${grid}${xt}${line(avg, "trp-avg")}${ref ? line(ref.pts, "trp-ref") : ""}${line(mine, "trp-me")}${dots}${labs}</svg>`;
+    }
+    function paceSummary(flow, pace, team) {
+        const k = flow.length, me = flow[k - 1].pts, ref = paceRef(pace, team && team.id), avg = (pace.avg || [])[k - 1];
+        const d = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±") + Math.abs(Math.round(v * 10) / 10) + "점";
+        const rv = ref ? ref.pts[Math.min(k, ref.pts.length) - 1] : null;
+        const parts = [];
+        if (ref && rv != null) parts.push(`${ref.label} <b>${ttEsc(ref.name)}</b> 대비 <b>${d(me - rv)}</b>${ref.pts.length < k ? ` <span class="tr-muted">(${ref.pts.length}경기 기준)</span>` : ""}`);
+        if (avg != null) parts.push(`리그 평균보다 <b>${d(me - avg)}</b>`);
+        if (pace.season_games && k) parts.push(`경기당 ${(me / k).toFixed(2)}점 → ${pace.season_games}경기 환산 <b>${Math.round(me / k * pace.season_games)}점 페이스</b>`);
+        return `<p class="tr-flow-sum">${k}경기 기준 · ${parts.join(" · ")}</p>`;
+    }
+    function rankSummary(flow) {
         let bi = 0, wi = 0;
         flow.forEach((p, i) => { if (p.rank < flow[bi].rank) bi = i; if (p.rank > flow[wi].rank) wi = i; });
-        const summary = `<p class="tr-flow-sum">최고 <b>${flow[bi].rank}위</b> (${rl(flow[bi], bi)}) · 최저 <b>${flow[wi].rank}위</b> (${rl(flow[wi], wi)}) · 마지막 <b>${last.rank}위</b> (${rl(last, flow.length - 1)})</p>`;
-        const tbl = `<details class="tr-flow-tbl"><summary>라운드별 표</summary><div class="tr-scroll"><table class="tr-table">
-            <thead><tr><th scope="col">라운드</th><th scope="col">결과</th><th scope="col">순위</th><th scope="col">승점</th></tr></thead><tbody>
-            ${flow.map((p, i) => `<tr class="tr-fr"><td>${rl(p, i)}</td><td>${RES[p.res] || "-"} ${p.gf}-${p.ga}</td><td class="tr-num">${p.rank}</td><td class="tr-num">${p.pts}</td></tr>`).join("")}
+        const last = flow[flow.length - 1];
+        return `<p class="tr-flow-sum">최고 <b>${flow[bi].rank}위</b> (${rl(flow[bi], bi)}) · 최저 <b>${flow[wi].rank}위</b> (${rl(flow[wi], wi)}) · 마지막 <b>${last.rank}위</b> (${rl(last, flow.length - 1)})</p>`;
+    }
+    // 라운드별 표(키보드·화면낭독기·모바일 — SVG 툴팁은 마우스에서만 보임) · 페이스 있으면 기준선 승점 열 추가
+    function flowTable(flow, pace, team) {
+        const ref = pace ? paceRef(pace, team && team.id) : null, avg = pace ? pace.avg || [] : [];
+        return `<details class="tr-flow-tbl"><summary>라운드별 표</summary><div class="tr-scroll"><table class="tr-table">
+            <thead><tr><th scope="col">라운드</th><th scope="col">결과</th><th scope="col">순위</th><th scope="col">승점</th>${ref ? `<th scope="col">${ref.label} 승점</th>` : ""}${pace ? `<th scope="col">리그 평균</th>` : ""}</tr></thead><tbody>
+            ${flow.map((p, i) => `<tr class="tr-fr"><td>${rl(p, i)}</td><td>${RES[p.res] || "-"} ${p.gf}-${p.ga}</td><td class="tr-num">${p.rank}</td><td class="tr-num">${p.pts}</td>`
+                + (ref ? `<td class="tr-num">${ref.pts[i] ?? "-"}</td>` : "") + (pace ? `<td class="tr-num">${avg[i] ?? "-"}</td>` : "") + `</tr>`).join("")}
             </tbody></table></div></details>`;
-        return `<svg class="tr-flow" viewBox="0 0 ${W} ${H}" role="img" aria-label="라운드별 순위 흐름: ${first.rank}위에서 ${last.rank}위">${grid}`
-            + `<polyline points="${pts}" class="tr-line"/>${dots}${xl}</svg>${summary}${tbl}`;
+    }
+    function flowSvg(flow, n, pace, team) {
+        if (!flow || !flow.length) return empty("이 시즌 종료된 경기가 없습니다.");
+        if (!pace || !pace.avg || !pace.avg.length) return rankSvg(flow, n) + rankSummary(flow) + flowTable(flow, null, team);
+        return `<div class="tr-flowbox"><div class="tr-views" role="group" aria-label="흐름 보기 방식">
+                <button type="button" class="tr-vbtn is-on" data-tr-view="pace" aria-pressed="true">승점 페이스</button>
+                <button type="button" class="tr-vbtn" data-tr-view="rank" aria-pressed="false">순위</button></div>
+            <div class="tr-view tr-view-pace">${paceSvg(flow, pace, team)}${paceSummary(flow, pace, team)}</div>
+            <div class="tr-view tr-view-rank" hidden>${rankSvg(flow, n)}${rankSummary(flow)}</div>
+            ${flowTable(flow, pace, team)}</div>`;
+    }
+    // 보기 전환(문서 전체 위임 1회) — 같은 카드 안의 두 보기만 바꿈
+    if (typeof document !== "undefined" && !root.__trViewBound) {
+        root.__trViewBound = true;
+        document.addEventListener("click", (e) => {
+            const b = e.target.closest && e.target.closest("[data-tr-view]");
+            if (!b) return;
+            const box = b.closest(".tr-flowbox");
+            if (!box) return;
+            box.querySelectorAll("[data-tr-view]").forEach(x => { const on = x === b; x.classList.toggle("is-on", on); x.setAttribute("aria-pressed", String(on)); });
+            box.querySelectorAll(".tr-view").forEach(v => { v.hidden = !v.classList.contains("tr-view-" + b.dataset.trView); });
+        });
     }
 
     function xgCard(x) {
@@ -91,7 +170,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             ${o ? `<span class="tr-rank"><b>${o.rank}위</b> / ${d.n_teams || "-"}</span><span class="tr-muted">승점 ${o.pts} · ${o.w}승 ${o.d}무 ${o.l}패 · ${o.gf}득 ${o.ga}실</span>` : ""}
             ${form.length ? `<span class="tr-form" aria-label="최근 ${form.length}경기: ${form.map(r => RES[r]).join(", ")}">${form.slice().reverse().map(r => `<span class="tr-form-chip tr-f-${ttEsc(r)}">${RES[r] || "?"}</span>`).join("")}</span>` : ""}</div>`;
         return `<div class="tr-wrap">${head}
-            <section class="tr-card tr-card-wide"><h4>📈 순위 흐름</h4>${flowSvg(d.flow, d.n_teams)}</section>
+            <section class="tr-card tr-card-wide"><h4>📈 시즌 흐름</h4>${flowSvg(d.flow, d.n_teams, d.pace, d.team)}</section>
             <div class="tr-grid3">
               <section class="tr-card"><h4>🎯 팀 xG</h4>${xgCard(d.xg)}</section>
               <section class="tr-card"><h4>🧩 포메이션</h4>${formCard(d.formations)}</section>
@@ -111,7 +190,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         const x = (i) => L + (len <= 1 ? (W - L - R) / 2 : i * (W - L - R) / (len - 1));
         const y = (r) => T + (N <= 1 ? 0 : (r - 1) * (H - T - B) / (N - 1));
         const line = (f, cls) => f.length ? `<polyline points="${f.map((p, i) => `${x(i).toFixed(1)},${y(p.rank).toFixed(1)}`).join(" ")}" class="${cls}"/>` : "";
-        const grid = [1, Math.ceil(N / 2), N].filter((v, i, arr) => arr.indexOf(v) === i)
+        const grid = rankGrid(N)
             .map(r => `<line x1="${L}" x2="${W - R}" y1="${y(r).toFixed(1)}" y2="${y(r).toFixed(1)}" class="tr-grid"/>`
                 + `<text x="${L - 6}" y="${(y(r) + 4).toFixed(1)}" class="tr-axis" text-anchor="end">${r}</text>`).join("");
         const la = fa.length ? fa[fa.length - 1].rank : "-", lb = fb.length ? fb[fb.length - 1].rank : "-";

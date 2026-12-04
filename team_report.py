@@ -56,6 +56,43 @@ def rank_flow(games, team_id):
     return out
 
 
+def _league_games(games):
+    """종료 경기 — 라운드 값이 과반이면 라운드 없는 경기(PO 등 리그 밖)는 제외 (rank_flow 와 같은 규칙)."""
+    fin = _finished(games)
+    with_round = [g for g in fin if g[1] is not None]
+    return with_round if fin and len(with_round) > len(fin) / 2 else fin
+
+
+def league_pace(games):
+    """승점 페이스 기준선 (2026-12-05) — 팀마다 '치른 경기 수' k 기준 누적 승점(연기 경기로 라운드가 어긋나도 비교 가능).
+    반환 {leader: {team_id, pts[]}, second: {...}, avg: [k경기째 평균(k경기 이상 치른 팀)], max_games} · 경기 없으면 None.
+    1·2위 = 현재 승점 → 득실차 → 다득점 순 (화면에서 우리 팀이 1위면 2위를 기준선으로)."""
+    fin = sorted(_league_games(games), key=lambda g: (g[1] if g[1] is not None else 0, g[2] or 0))
+    if not fin:
+        return None
+    cum = {}
+    for _e, _r, _d, h, a, hs, as_ in fin:
+        for tid, gf, ga in ((h, hs, as_), (a, as_, hs)):
+            seq = cum.setdefault(tid, [])
+            seq.append((seq[-1] if seq else 0) + (3 if gf > ga else 1 if gf == ga else 0))
+    table = _table(fin)
+    order = sorted(table, key=lambda k: (-table[k][0], -(table[k][1] - table[k][2]), -table[k][1], k))
+    max_n = max(len(v) for v in cum.values())
+    avg = []
+    for k in range(max_n):
+        vals = [v[k] for v in cum.values() if len(v) > k]
+        avg.append(round(sum(vals) / len(vals), 2))
+    pick = lambda i: {"team_id": order[i], "pts": cum[order[i]]} if len(order) > i else None
+    # 시즌 경기 수 = 일정(미종료 포함) 기준 팀당 최대 경기 수 — 라운드 과반 리그는 라운드 있는 경기만
+    sched = [g for g in games if g[1] is not None] if sum(g[1] is not None for g in games) > len(games) / 2 else list(games)
+    per = Counter()
+    for g in sched:
+        per[g[3]] += 1
+        per[g[4]] += 1
+    return {"leader": pick(0), "second": pick(1), "avg": avg, "max_games": max_n,
+            "season_games": max(max(per.values(), default=0), max_n)}
+
+
 def recent_form(games, team_id, n=5):
     """최근 n경기 결과 'W'/'D'/'L' — 최신 먼저(날짜 기준)."""
     mine = sorted((g for g in _finished(games) if team_id in (g[3], g[4])), key=lambda g: -(g[2] or 0))[:n]

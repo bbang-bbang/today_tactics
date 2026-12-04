@@ -61,5 +61,21 @@ check("포메이션 빈도순", fs["list"], [{"formation": "4-3-3", "n": 2}, {"f
 check("3백/4백 계열", fs["family"], {"4백": 2, "3백": 1})
 check("복원된 경기 수", fs["n"], 3)
 check("빈 입력", formation_summary([]), {"list": [], "family": {}, "n": 0})
+
+# 승점 페이스 (2026-12-05): 경기 수 k 마다 1위·2위 팀 누적 승점, 리그 평균(k경기 이상 치른 팀만)
+from team_report import league_pace  # noqa: E402
+pg = [
+    (1, 1, 100, 1, 2, 2, 0), (2, 1, 100, 3, 4, 1, 1),      # R1: 1 W(3) 2 L(0) 3 D(1) 4 D(1)
+    (3, 2, 200, 1, 3, 1, 0), (4, 2, 200, 2, 4, 2, 2),      # R2: 1 W(6) 3 L(1) 2 D(1) 4 D(2)
+    (5, 3, 300, 1, 4, None, None),                          # 미종료 → 제외
+    (6, None, 250, 3, 2, 3, 0),                             # 라운드 없는 경기(과반 라운드 리그) → 제외
+]
+pc = league_pace(pg)
+check("1위 = 현재 승점 1위 팀", (pc["leader"]["team_id"], pc["leader"]["pts"]), (1, [3, 6]))
+check("2위 팀(동점이면 득실·다득점 순)", (pc["second"]["team_id"], pc["second"]["pts"]), (4, [1, 2]))
+check("리그 평균 = k경기째 누적 승점 평균", pc["avg"], [1.25, 2.5])
+check("최대 경기 수", pc["max_games"], 2)
+check("시즌 경기 수 = 일정(미종료 포함) 팀당 최대", pc["season_games"], 3)
+check("빈 입력", league_pace([]), None)
 print(f"\n{'OK' if not fails else 'FAIL'} — 실패 {fails}건")
 sys.exit(1 if fails else 0)

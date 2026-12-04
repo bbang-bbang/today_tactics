@@ -9083,6 +9083,24 @@ body.match-strip-collapsed .flow-section-head .flow-hint { display: none; }
 .tr-table th, .tr-table td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.06); text-align: left; white-space: nowrap; color: var(--text-primary); }
 .tr-table th { color: var(--text-secondary); font-weight: 600; font-size: 12px; }
 .tr-table .tr-num { text-align: right; font-variant-numeric: tabular-nums; }
+/* 시즌 흐름: 승점 페이스 / 순위 보기 전환 (2026-12-05) */
+.tr-views { display: inline-flex; gap: 4px; margin: 0 0 8px; padding: 2px; border: 1px solid var(--border-subtle); border-radius: 8px; }
+.tr-vbtn { background: none; border: 0; border-radius: 6px; padding: 4px 12px; font: inherit; font-size: 12px; color: var(--text-secondary); cursor: pointer; transition: background 0.15s ease-in-out, color 0.15s ease-in-out; }
+.tr-vbtn:hover { color: var(--text-primary); background: rgba(255,255,255,0.06); }
+.tr-vbtn:active { background: rgba(255,255,255,0.12); }
+.tr-vbtn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tr-vbtn.is-on { background: rgba(96,165,250,0.18); color: var(--text-primary); font-weight: 700; }
+.tr-flowbox .tr-flow { max-height: 280px; }
+.tr-flow .tr-last { fill: var(--text-primary); font-size: 12px; font-weight: 700; }
+.tr-flow .trp-line { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.tr-flow .trp-me { stroke: var(--team-a); stroke-width: 2.5; }
+.tr-flow .trp-ref { stroke: #f59e0b; stroke-width: 2; stroke-dasharray: 6 4; }
+.tr-flow .trp-avg { stroke: rgba(203,213,225,0.55); stroke-width: 1.5; }
+.tr-flow .trp-dot { fill: var(--team-a); stroke: #0b1020; stroke-width: 1.5; }
+.tr-flow .trp-lab { font-size: 12px; fill: var(--text-primary); }
+.tr-flow .trp-lab-me { font-weight: 700; }
+.tr-flow .trp-lab-avg { fill: var(--text-secondary); }
+@media (max-width: 600px) { .tr-flow .tr-last, .tr-flow .trp-lab { font-size: 20px; } .tr-flow .trp-dot { r: 5px; } }
 .tr-notes { font-size: 12px; color: var(--text-secondary); }
 .tr-notes summary { cursor: pointer; }
 .tr-notes summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

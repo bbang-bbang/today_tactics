@@ -35,7 +35,7 @@ test("team_report_flow_svg_points_and_inverted_y", () => {
   // 1위가 5위보다 위(작은 y)
   const ys = [...h.matchAll(/<circle cx="[\d.]+" cy="([\d.]+)"/g)].map(m => +m[1]);
   assert.ok(ys[2] < ys[1], `${ys}`);
-  assert.match(h, /<title>R2 · 5위 · 패 0-1<\/title>/);
+  assert.match(h, /<title>R2 · 5위 · 패 0-1 · 승점 3<\/title>/);
 });
 
 test("team_report_cards", () => {
@@ -125,4 +125,52 @@ test("team_compare_missing_data", () => {
   const h = TR.compareHtml({ ...base, xg: null, squad_value: null }, other);
   assert.match(h, /<td class="trc-a">-<\/td>/);
   assert.doesNotMatch(h, /<i>Arsenal<\/i>/);
+});
+
+// ── 2026-12-05 승점 페이스 · 순위 흐름 가독성 ─────────────────────────
+const pace = { leader: { team_id: 7, name: "<b>Leader</b>", pts: [3, 6, 9] }, second: { team_id: 42, name: "<i>Arsenal</i>", pts: [3, 3, 6] },
+               avg: [1.4, 2.8, 4.1], max_games: 3, season_games: 38 };
+const withPace = { ...base, pace };
+
+test("pace_default_view_with_toggle", () => {
+  const h = TR.html(withPace);
+  assert.match(h, /data-tr-view="pace"[^>]*aria-pressed="true"/);
+  assert.match(h, /data-tr-view="rank"[^>]*aria-pressed="false"/);
+  assert.match(h, /class="tr-view tr-view-rank" hidden/);
+  assert.equal((h.match(/class="trp-line /g) || []).length, 3);       // 우리 팀 · 1위 · 리그 평균
+});
+
+test("pace_gap_summary_and_projection", () => {
+  const h = TR.html(withPace);
+  // 우리 6점(3경기) vs 1위 9 → −3, 평균 4.1 → +1.9, 환산 6/3×38 = 76
+  assert.match(h, /1위 <b>&lt;b&gt;Leader/);
+  assert.match(h, /−3점|-3점/);
+  assert.match(h, /\+1\.9점/);
+  assert.match(h, /76점 페이스/);
+  assert.doesNotMatch(h, /<b>Leader<\/b>/);
+});
+
+test("pace_uses_second_when_team_is_leader", () => {
+  const h = TR.html({ ...base, team: { id: 7, name: "Leader" }, pace });
+  assert.match(h, /2위 <b>&lt;i&gt;Arsenal/);
+});
+
+test("pace_missing_falls_back_to_rank_only", () => {
+  const h = TR.html(base);
+  assert.doesNotMatch(h, /data-tr-view=/);
+  assert.match(h, /<circle cx=/);
+});
+
+test("rank_flow_ticks_grid_and_last_label", () => {
+  const flow = Array.from({ length: 12 }, (_, i) => ({ round: i + 1, rank: 20 - i, pts: i * 2, n: 20, res: "W", gf: 1, ga: 0 }));
+  const h = TR.html({ ...base, flow });
+  assert.match(h, />R5</); assert.match(h, />R10</);
+  for (const r of [1, 5, 10, 15, 20]) assert.match(h, new RegExp(`text-anchor="end">${r}<`));
+  assert.match(h, /class="tr-last"[^>]*>9위</);                         // 마지막 점 옆 '9위'
+});
+
+test("rank_flow_table_has_pace_columns", () => {
+  const h = TR.html(withPace);
+  assert.match(h, /<th scope="col">1위 승점<\/th>/);
+  assert.match(h, /<th scope="col">리그 평균<\/th>/);
 });

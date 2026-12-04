@@ -286,6 +286,10 @@ qa('팀 리포트(해외 공통): 공식 1위 팀·순위 흐름 마지막 = 경
     d_tr['official']['rank'] == 1 and len(d_tr['flow']) == d_tr['official']['played']
     and all(1 <= p['rank'] <= p['n'] for p in d_tr['flow']) and len(d_tr['players']) >= 5
     and d_tr['squad_value'] and d_tr['squad_value']['team_id'] == _tr_tid and len(d_tr['form']) == 5))
+qa('팀 리포트 승점 페이스: 평균 길이 = 최대 경기 수 · 1위 누적 승점 ≥ 2위 · 우리 팀 마지막 승점 = 흐름 마지막 · 시즌 경기 ≥ 치른 경기', lambda: assert_(
+    (lambda p: p and len(p['avg']) == p['max_games'] and p['leader']['pts'][-1] >= p['second']['pts'][-1]
+     and p['season_games'] >= p['max_games'] and p['leader']['name'])(d_tr['pace'])
+    and len(d_tr['flow']) <= d_tr['pace']['max_games']))
 qa('키·주발 TM 보완: 해외 후보 주발 절반 이상 · 보완 표시(phys_src) · 팀 리포트 선수 주발', lambda: assert_(
     (lambda c: c and sum(1 for x in c if x.get('foot')) >= len(c) / 2 and all(x.get('phys_src') in (None, 'TM') for x in c))(
         get('/api/overseas-recruit?pos=D&limit=20')['candidates'])
