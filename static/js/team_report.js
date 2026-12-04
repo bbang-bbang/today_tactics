@@ -64,8 +64,8 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         // 선 끝 직접 라벨(색만으로 구분하지 않음) — 세로로 14px 이상 떨어지게 밀어냄
         const ends = [[mine, (team && team.name) || "우리 팀", "trp-lab-me"], [ref ? ref.pts : [], ref ? `${ref.label} ${ref.name}` : "", "trp-lab-ref"], [avg, "리그 평균", "trp-lab-avg"]]
             .filter(([s]) => s.length).map(([s, name, cls]) => {
-                const v = s[s.length - 1], nm = String(name);
-                return { y: y(v), x: x(s.length), txt: `${nm.length > 12 ? nm.slice(0, 11) + "…" : nm} ${Number.isInteger(v) ? v : Number(v).toFixed(1)}`, cls };
+                const v = s[s.length - 1], nm = String(name).replace(/(^|\s)Manchester /, "$1Man ").replace(/\s(FC|AFC|CF)$/, "");   // 'Man City'·'Man United' 구별
+                return { y: y(v), x: x(s.length), txt: `${nm.length > 14 ? nm.slice(0, 13) + "…" : nm} ${Number.isInteger(v) ? v : Number(v).toFixed(1)}`, cls };
             }).sort((a, b) => a.y - b.y);
         ends.forEach((e, i) => { if (i && e.y - ends[i - 1].y < 14) e.y = ends[i - 1].y + 14; });
         const labs = ends.map(e => `<text class="trp-lab ${e.cls}" x="${(e.x + 8).toFixed(1)}" y="${(e.y + 4).toFixed(1)}">${ttEsc(e.txt)}</text>`).join("");

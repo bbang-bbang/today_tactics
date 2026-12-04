@@ -174,3 +174,9 @@ test("rank_flow_table_has_pace_columns", () => {
   assert.match(h, /<th scope="col">1위 승점<\/th>/);
   assert.match(h, /<th scope="col">리그 평균<\/th>/);
 });
+
+test("pace_end_labels_short_manchester", () => {
+  const p2 = { ...pace, leader: { ...pace.leader, name: "Manchester City" } };
+  const h = TR.html({ ...base, pace: p2 });
+  assert.match(h, />1위 Man City 9</);
+});
