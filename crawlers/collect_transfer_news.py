@@ -5,7 +5,8 @@
 - 저장하는 것: 기사 제목·언론사·발행 시각·링크·분류(오피셜/루머/재계약/기타)·팀·연결 선수. 본문은 받지도 저장하지도 않음.
 - players.db 는 읽기만(선수 한글 이름 → 선수 연결). 결과는 별도 transfer_news.db (gitignored, *.db).
 - 출처는 FETCHERS 로 분리 — 네이버 뉴스 검색 API 등은 같은 형식(dict 목록)을 돌려주는 함수만 추가하면 됨.
-- 팀당 요청 1회(검색어 = 팀 대표 별칭 + 이적 키워드, 최근 N일), 요청 사이 1.5초 쉼, 응답 2MB 상한·DOCTYPE 거부.
+- 팀당 요청 1회(검색어 = 팀 대표 별칭 + 이적 키워드, 최근 N일) + 리그 단위 4회('K리그'·'K리그1'·'K리그2'·'프로축구'),
+  요청 사이 1.5초 쉼, 응답 2MB 상한·DOCTYPE 거부.
 
 사용:
   python crawlers/collect_transfer_news.py                 # dry-run: 팀별 건수·분류만 출력
@@ -16,6 +17,7 @@ import argparse
 import sqlite3
 import sys
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
@@ -59,8 +61,15 @@ def fetch_google_news(alias, days):
     """구글 뉴스 RSS 검색 → [{guid, title, source, url, published_ts}]."""
     q = f'"{alias}" (영입 OR 이적 OR 오피셜 OR 재계약 OR 임대 OR 입단) when:{int(days)}d'
     req = urllib.request.Request(GN_URL.format(q=urllib.parse.quote(q)), headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=20) as r:
-        raw = r.read(MAX_BYTES + 1)
+    for attempt in range(2):            # 429(요청 과다)면 30초 쉬고 한 번만 재시도
+        try:
+            with urllib.request.urlopen(req, timeout=20) as r:
+                raw = r.read(MAX_BYTES + 1)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or attempt:
+                raise
+            time.sleep(30)
     if len(raw) > MAX_BYTES:
         raise ValueError("응답이 너무 큼")
     if b"<!DOCTYPE" in raw[:2048].upper() or b"<!ENTITY" in raw:
@@ -81,6 +90,8 @@ def fetch_google_news(alias, days):
 
 
 FETCHERS = {"google_news": fetch_google_news}
+# 리그 단위 검색어 (fetch 가 따옴표로 묶음 — 한 단어만)
+LEAGUE_QUERIES = ("K리그", "K리그1", "K리그2", "프로축구")
 
 
 def load_players():
@@ -104,7 +115,7 @@ def load_players():
     return out
 
 
-def collect(slugs, days, provider="google_news", sleep=1.5):
+def collect(slugs, days, provider="google_news", sleep=1.5, league_queries=True):
     """팀별 검색 → 분류·팀 확인·선수 연결된 행 목록과 팀별 통계."""
     players = load_players()
     fetch = FETCHERS[provider]
@@ -135,6 +146,30 @@ def collect(slugs, days, provider="google_news", sleep=1.5):
                     st[kind] += 1
         stats[slug] = st
         print(f"  [{slug}] 받음 {st['fetched']} · 저장 대상 {st['kept']} (오피셜 {st['official']} · 루머 {st['rumor']} · 재계약 {st['renewal']} · 결별 {st['departure']} · 기타 {st['etc']})")
+    # 리그 단위 검색 — 팀 검색(최신 50~60건 한도)에서 빠진 기사 보완. 'K리그' 기사라 짧은 지역명을 넓게 씀(teams_in broad)
+    if league_queries:
+        for q in LEAGUE_QUERIES:
+            time.sleep(sleep)
+            try:
+                items = fetch(q, days)
+            except Exception as e:
+                stats["q:" + q] = {"error": str(e)[:120]}
+                print(f"  [리그 '{q}'] 실패: {e}")
+                continue
+            added = 0
+            for it in items:
+                kind = classify(it["title"])
+                if not kind:
+                    continue
+                for team in teams_in(it["title"], broad=True):
+                    key = (it["guid"], team)
+                    if key in rows:
+                        continue
+                    rows[key] = {**it, "team_slug": team, "kind": kind, "provider": provider,
+                                 "player_id": match_player(it["title"], players.get(team, []))}
+                    added += 1
+            stats["q:" + q] = {"fetched": len(items), "added": added}
+            print(f"  [리그 '{q}'] 받음 {len(items)} · 새로 연결 {added}")
     return list(rows.values()), stats
 
 
@@ -167,8 +202,8 @@ def main():
     slugs = [args.team] if args.team else list(TEAM_ALIASES)
     days = max(1, min(args.days, 90))
     print(f"이적 소식 수집 — {len(slugs)}팀 · 최근 {days}일 · {'저장' if args.apply else 'dry-run'}")
-    rows, stats = collect(slugs, days)
-    errs = [s for s, v in stats.items() if "error" in v]
+    rows, stats = collect(slugs, days, league_queries=not args.team)
+    errs = [s for s, v in stats.items() if "error" in v and not s.startswith("q:")]
     print(f"합계: 저장 대상 {len(rows)}행 (팀×기사) · 실패 팀 {len(errs)}{' ' + ', '.join(errs) if errs else ''}")
     if args.apply:
         total = save(rows)

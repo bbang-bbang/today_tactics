@@ -7,6 +7,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
     "use strict";
     const TN = () => (root && root.ttTransferNews) || (typeof ttTransferNews !== "undefined" ? ttTransferNews : null);
     const KINDS = ["official", "rumor", "renewal", "departure", "etc"];
+    const MAIN = KINDS.slice(0, 4);   // '기타'(분류 안 된 이적 언급)는 기본 숨김
     const LEAGUES = [["all", "전체"], ["k1", "K리그1"], ["k2", "K리그2"]];
 
     function emblem(t) {
@@ -36,23 +37,28 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         const byId = {};
         (d.teams || []).forEach(t => { byId[t.id] = t; });
         const cnt = d.counts || {};
-        const total = KINDS.reduce((a, k) => a + (cnt[k] || 0), 0);
+        const main = MAIN.reduce((a, k) => a + (cnt[k] || 0), 0);
+        // 팀 칩 숫자 = 그 팀의 주요 소식 수 ('기타'는 기본 숨김이라 화면과 맞춤). 기타만 있는 팀도 누를 수 있음(서버 n)
+        const mainBy = {};
+        (d.clusters || []).forEach(c => { if (MAIN.includes((c.lead || {}).kind)) (c.teams || []).forEach(id => { mainBy[id] = (mainBy[id] || 0) + 1; }); });
         const kindBar = `<div class="tf-bar" role="group" aria-label="분류">
-            <button type="button" class="tf-chip" data-tf-kind="" aria-pressed="${!state.kind}">전체 <b>${total}</b></button>
+            <button type="button" class="tf-chip" data-tf-kind="" aria-pressed="${!state.kind}" title="오피셜·루머·재계약·결별">주요 소식 <b>${main}</b></button>
             ${KINDS.map(k => `<button type="button" class="tf-chip" data-tf-kind="${k}" aria-pressed="${state.kind === k}"${cnt[k] ? "" : " disabled"}>
                 <span class="tn-kind tn-k-${k}">${tn.KIND[k]}</span> <b>${cnt[k] || 0}</b></button>`).join("")}</div>`;
         const teamBar = `<div class="tf-bar tf-teambar" role="group" aria-label="팀">${(d.teams || []).map(t =>
             `<button type="button" class="tf-chip tf-tchip" data-tf-team="${ttEsc(t.id)}" aria-pressed="${state.team === t.id}"${t.n ? "" : " disabled"}
-                title="${ttEsc(t.short)} 소식 ${t.n || 0}건">${emblem(t)}${ttEsc(t.short)} <b>${t.n || 0}</b></button>`).join("")}</div>`;
-        const list = (d.clusters || []).filter(c => (!state.kind || (c.lead || {}).kind === state.kind)
-            && (!state.team || (c.teams || []).includes(state.team)));
+                title="${ttEsc(t.short)} 주요 소식 ${mainBy[t.id] || 0}건 · 전체 ${t.n || 0}건">${emblem(t)}${ttEsc(t.short)} <b>${mainBy[t.id] || 0}</b></button>`).join("")}</div>`;
+        // 분류 미선택: 팀을 골랐으면 그 팀 전부(기타 포함), 아니면 주요 소식만 · 분류 선택: 그 분류만
+        const kindOk = c => state.kind ? (c.lead || {}).kind === state.kind : (state.team || MAIN.includes((c.lead || {}).kind));
+        const list = (d.clusters || []).filter(c => kindOk(c) && (!state.team || (c.teams || []).includes(state.team)));
+        const hiddenEtc = !state.kind && !state.team ? (cnt.etc || 0) : 0;
         const body = list.length
             ? `<ul class="tn-list tf-list">${list.map(c => tn.row(c, now, badges(c.teams, byId))).join("")}</ul>`
             : `<p class="tn-empty">조건에 맞는 소식이 없습니다.</p>`;
         const upd = d.fetched_ts ? `<span class="tf-upd">수집 ${tn.ago(d.fetched_ts, now)}</span>` : "";
         const notes = (d.notes || []).map(n => `<li>${ttEsc(n)}</li>`).join("");
         return `${head}${leagueBar}${kindBar}${teamBar}
-            <div class="tf-meta" aria-live="polite">${list.length}건 표시${upd ? " · " + upd : ""}</div>
+            <div class="tf-meta" aria-live="polite">${list.length}건 표시${hiddenEtc ? ` · 기타 ${hiddenEtc}건은 '기타'를 누르면 보입니다` : ""}${upd ? " · " + upd : ""}</div>
             ${body}<ul class="tn-notes">${notes}</ul>`;
     }
 

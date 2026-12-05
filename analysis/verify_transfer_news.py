@@ -51,7 +51,15 @@ check("유니폼 입고 행사는 아님", classify("'유니폼 입고 그라운
 check("후원계약 아님", classify("수원FC, 험멜코리아 후원계약 2028시즌까지 연장"), None)
 check("이적 현황 페이지 아님", classify("화성 FC 이적 현황: 이적시장별 영입·방출 | All Football"), None)
 check("동행 마무리 = 결별", classify("[오피셜] 또다시 사령탑 교체 카드 꺼내 들었다…경남FC, 배성재 감독과 동행 마무리 '후임 물색 절차 돌입'"), "departure")
-check("은퇴는 아님",classify("프로 통산 374경기 오재석, 6일 울산 HD전서 17년 현역 생활 마침표"), None)
+# 실측(12/5 운영 소식판): 정정 공지·결산·전역·해외파 데뷔골이 섞임
+check("정정 공지 제외", classify("충북청주 루이 퀸타 감독 재계약 협상 및 거취 관련 보도 정정 및 사실 확인"), None)
+check("결산 제외", classify("[K리그 결산①] FC서울·수원 삼성, '실력파' 사령탑으로 동반 우승"), None)
+check("군 전역 제외", classify("서울 이랜드, 군 전역 수비수 김민규 돌아왔다 '영입과 같은 효과'"), None)
+check("해외파 데뷔골 제외", classify("‘18세’ 김예건, 즈베즈다 입단 10경기 만에 데뷔골"), None)
+check("이적 후 첫 골 제외", classify("오른발로 '쾅'…김민수, 스코틀랜드 레인저스 이적 후 첫 골 폭발"), None)
+check("이적 성사 = 오피셜", classify("[단독] ‘이정효 페르소나’ 정호연, 완전 이적 성사… 내년에도 수원 유니폼 입는다"), "official")
+check("재계약 불가 = 결별", classify("파주 프런티어 FC, 파주시 재계약 불가 방침에 구단 운영 어려움"), "departure")
+check("은퇴는 아님", classify("프로 통산 374경기 오재석, 6일 울산 HD전서 17년 현역 생활 마침표"), None)
 
 # 팀 연결 — 겹치는 이름 구분
 check("수원FC ≠ 수원삼성", teams_in("수원FC, 외국인 공격수 영입"), ["suwon_fc"])
@@ -62,8 +70,19 @@ check("팀 없음", teams_in("K리그 이적시장 개막"), [])
 check("짧은 이름(검색한 팀)", teams_in("[단독]'전 국대 MF' 강원 김동현, FA로 제주행", searched="gangwon"), ["gangwon"])
 check("짧은 이름은 검색 안 한 팀엔 안 붙음", teams_in("[단독]'전 국대 MF' 강원 김동현, FA로 제주행"), [])
 check("짧은 이름 + 다른 팀 정식 별칭", sorted(teams_in("'포항서 부산 이적' 김철수", searched="busan")), ["busan", "pohang"])
-check("'수원'은 짧은 이름 없음(두 팀)", teams_in("홍정호 수원 이적 후 첫 승격", searched="suwon"), [])
+check("'수원'은 수원FC 검색엔 안 붙음", teams_in("홍정호 수원 이적 후 첫 승격", searched="suwon_fc"), [])
 check("소도시는 짧은 이름 없음(김포 지역 뉴스)", teams_in("김포한강2 주민들 공공임대 비율 유지", searched="gimpo"), [])
+# 리그 단위 검색(broad) — 'K리그' 기사라 짧은 지역명 전부(소도시 포함) + '서울'·'수원' 규칙
+check("broad: 서울 = FC서울", teams_in("서울 김기동 감독, 재계약은 조만간 결정", broad=True), ["fcseoul"])
+check("broad: 서울 이랜드는 이랜드", teams_in("서울 이랜드, 수비수 영입", broad=True), ["seouland"])
+check("broad: 서울이랜드(붙여 씀)", teams_in("서울이랜드 수비수 영입", broad=True), ["seouland"])
+check("broad: 수원 = 수원 삼성", teams_in("정호연, 완전 이적 성사… 내년에도 수원 유니폼 입는다", broad=True), ["suwon"])
+check("broad: 수원FC 는 수원FC 만", teams_in("수원FC 프리조 완전영입", broad=True), ["suwon_fc"])
+check("broad: 소도시", teams_in("‘차두리의 화성’ 시즌2 볼 수 있나?… 재계약 매우 긍정적", broad=True), ["hwaseong"])
+check("broad 아니면 소도시 안 붙음", teams_in("‘차두리의 화성’ 재계약 긍정적", searched="hwaseong"), [])
+check("팀 검색: 수원 = 수원 삼성(그 팀 검색일 때)", teams_in("홍정호 수원 이적 후 첫 승격", searched="suwon"), ["suwon"])
+check("팀 검색: 서울(FC서울 검색)", teams_in("서울 김기동 감독 재계약", searched="fcseoul"), ["fcseoul"])
+check("broad: 앞 글자가 한글이면 지역명 아님", teams_in("남서울 임대주택 공급", broad=True), [])
 check("단어 안쪽 지역명 아님", teams_in("남대구 지역 임대 아파트", searched="daegu"), [])
 
 # 선수 연결 — 단어 경계·조사 허용·2글자 이름 오연결 방지

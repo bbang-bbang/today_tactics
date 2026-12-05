@@ -49,19 +49,29 @@ SHORT_ALIASES = {
     "bucheon": "부천", "anyang": "안양", "gimcheon": "김천", "busan": "부산", "jeonnam": "전남", "seongnam": "성남",
     "daegu": "대구", "gyeongnam": "경남",
 }
+# 리그 단위 검색('K리그' 기사)에서만 쓰는 소도시 지역명 — 팀 검색에선 지역 뉴스('김포한강 공공임대')가 섞여 안 씀
+SMALL_CITY_ALIASES = {
+    "hwaseong": "화성", "gimpo": "김포", "yongin": "용인", "paju": "파주", "gimhae": "김해", "cheonan": "천안",
+    "cheongju": "청주", "asan": "아산", "ansan": "안산",
+}
+# 두 팀이 같이 쓰는 지역명 — 바로 뒤가 다른 팀 표기면 그 팀이 아님(정식 별칭으로 따로 잡힘)
+#   '서울' = FC서울 (뒤가 '이랜드'·' 이랜드'면 이랜드) · '수원' = 수원 삼성 (뒤가 'FC'·' FC'면 수원FC)
+SHARED_ALIASES = {"fcseoul": ("서울", ("이랜드", " 이랜드", " E-랜드")), "suwon": ("수원", ("FC", " FC", "fc"))}
 
 # 제목 키워드 — 앞에서부터 우선(결별 부정형 > 재계약 > 결별 > 오피셜 > 루머). 하나도 없고 '이적 관련 단어'도 없으면 제외
 KW_RENEWAL = ("재계약", "계약 연장", "계약연장", "연장계약", "연장 계약")
 # 재계약 단어가 있어도 부정형이면 결별 — '재계약 않기로'·'계약 연장하지 않기로'
-KW_RENEWAL_NOT = ("재계약 않", "재계약하지 않", "재계약 안 ", "연장하지 않", "연장 않", "재계약 불발", "재계약 결렬")
+KW_RENEWAL_NOT = ("재계약 않", "재계약하지 않", "재계약 안 ", "연장하지 않", "연장 않", "재계약 불발", "재계약 결렬", "재계약 불가")
 KW_DEPART = ("결별", "작별", "이별", "떠난다", "방출", "계약 만료", "계약 해지", "동행 마무리", "동행 마침표", "동행 종료")
 # '떠나는'·'떠날'은 '원정 떠나는'(12/5 실측)처럼 이동에도 쓰여 제외   # '협상 결렬'은 결별 아님(무산된 루머)
 # 확정 표현 자체로 오피셜 · 말머리('[오피셜]' 등)는 이적 단어가 함께 있을 때만 — 실측(12/5): 수상 기사에도 '[오피셜]'이 붙음
 KW_OFFICIAL = ("입단", "영입 확정", "영입 완료", "이적 확정", "합류 확정", "임대 확정", "새 둥지", "품었다", "품에 안",
-               "완전 이적 확정")   # '유니폼 입'은 행사 기사('유니폼 입고 키즈 투어')에도 쓰여 제외
+               "완전 이적 확정", "이적 성사", "영입 성사", "임대 성사")   # '유니폼 입'은 행사 기사('유니폼 입고 키즈 투어')에도 쓰여 제외
 KW_OFFICIAL_TAG = ("오피셜", "[공식]", "공식 발표", "공식발표")
 KW_EXCLUDE = ("수상", "이달의", "MVP", "베스트 11", "베스트11", "베스트일레븐", "시상", "라운드 베스트", "대표팀", "발탁", "소집",   # 대표팀 합류·발탁은 이적 아님
-              "후원", "스폰서", "이적 현황", "All Football")   # 스폰서 계약·이적 현황 집계 페이지
+              "후원", "스폰서", "이적 현황", "All Football",   # 스폰서 계약·이적 현황 집계 페이지
+              # 12/5 소식판 실측: 정정 공지·시즌 결산·군 전역 복귀·해외 이적 선수 경기 기사
+              "정정", "사실 확인", "리그 결산", "시즌 결산", "전역", "데뷔골", "첫 골", "골 맛", "득점포", "멀티골")
 KW_RUMOR = ("관심", "접촉", "협상", "임박", "유력", "이적설", "영입설", "러브콜", "영입 추진", "이적 추진", "노린다", "노려",
             "눈독", "타깃", "근접", "가능성", "영입 경쟁", "행 유력", "설(說)", "후보")
 KW_TRANSFER = ("영입", "이적", "임대", "재계약", "입단", "계약", "합류", "트레이드", "FA",
@@ -97,17 +107,35 @@ def classify(title):
     return "etc" if any(k in t for k in KW_TRANSFER) else None
 
 
-def teams_in(title, searched=None):
+def _region_hit(title, name, not_followed=()):
+    """지역명이 제목에 '앞이 한글 아님'으로 있고, 뒤가 not_followed 로 시작하지 않는 곳이 있는가."""
+    for m in re.finditer(re.escape(name), title):
+        if m.start() and _HANGUL.match(title[m.start() - 1]):
+            continue
+        if any(title.startswith(nf, m.end()) for nf in not_followed):
+            continue
+        return True
+    return False
+
+
+def teams_in(title, searched=None, broad=False):
     """제목에 별칭이 있는 팀 slug 목록 (긴 별칭 우선 — '수원FC' 가 '수원삼성'으로 잡히지 않게 서로 겹치지 않는 별칭만 씀).
-    searched = 이 기사를 찾은 검색의 팀 — 그 팀만 짧은 지역명(SHORT_ALIASES, 앞이 한글이 아닐 때)으로도 연결."""
+    searched = 이 기사를 찾은 검색의 팀 — 그 팀만 짧은 지역명(SHORT_ALIASES·SHARED_ALIASES)으로도 연결.
+    broad = 리그 단위 검색('K리그' 기사) — 짧은 지역명 전부 + 소도시(SMALL_CITY_ALIASES) + '서울'·'수원' 규칙."""
     t = title or ""
     out = [slug for slug, al in TEAM_ALIASES.items() if any(a in t for a in al)]
-    short = SHORT_ALIASES.get(searched)
-    if short and searched not in out:
-        for m in re.finditer(re.escape(short), t):
-            if m.start() == 0 or not _HANGUL.match(t[m.start() - 1]):
-                out.append(searched)
-                break
+    if broad:
+        cands = [(s, n, ()) for s, n in {**SHORT_ALIASES, **SMALL_CITY_ALIASES}.items()]
+        cands += [(s, n, nf) for s, (n, nf) in SHARED_ALIASES.items()]
+    elif searched in SHORT_ALIASES:
+        cands = [(searched, SHORT_ALIASES[searched], ())]
+    elif searched in SHARED_ALIASES:
+        cands = [(searched, *SHARED_ALIASES[searched])]
+    else:
+        cands = []
+    for slug, name, nf in cands:
+        if slug not in out and _region_hit(t, name, nf):
+            out.append(slug)
     return out
 
 
@@ -180,6 +208,8 @@ _STOP = {
 for _al in TEAM_ALIASES.values():
     _STOP.update(re.findall(r"[가-힣]{2,}", " ".join(_al)))
 _STOP.update(SHORT_ALIASES.values())
+_STOP.update(SMALL_CITY_ALIASES.values())
+_STOP.update(a for a, _ in SHARED_ALIASES.values())
 _PARTICLE = "과와이가은는을를의도로에"
 _VERBISH = "다던고며게서로면요죠니"
 

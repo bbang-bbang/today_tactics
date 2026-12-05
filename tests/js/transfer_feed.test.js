@@ -21,8 +21,8 @@ test("feed_rows_have_team_badges_and_kind", () => {
   assert.match(h, /tn-k-departure">결별</);
   assert.match(h, /tf-team[^>]*>[\s\S]*?강원/);
   assert.match(h, /src="\/static\/img\/emblems\/emblem_K21.png"/);
-  // 두 팀 관련 기사 = 엠블럼 2개
-  const two = h.split('<li class="tn-row').find(s => s.includes("etc 기사"));
+  // 두 팀 관련 기사 = 엠블럼 2개 ('기타'는 기본 숨김이라 기타 보기로)
+  const two = TF.html(base, { kind: "etc" }, NOW).split('<li class="tn-row').find(s => s.includes("etc 기사"));
   assert.equal((two.match(/class="tf-emb"/g) || []).length, 2);
 });
 
@@ -51,4 +51,23 @@ test("feed_escape_and_empty_states", () => {
   assert.doesNotMatch(h, /onerror="1"/);
   assert.match(TF.html({ available: false }, {}, NOW), /아직 수집된 이적 소식이 없습니다/);
   assert.match(TF.html(base, { kind: "official" }, NOW), /조건에 맞는 소식이 없습니다/);
+});
+
+test("feed_hides_etc_by_default", () => {
+  const d = { ...base, counts: { departure: 1, etc: 2 }, clusters: [c("departure", ["gangwon"]), c("etc", ["jeju"]), c("etc", ["gangwon", "jeju"])] };
+  let h = TF.html(d, {}, NOW);
+  assert.doesNotMatch(h, /etc 기사/);                       // 기본 = 주요 소식만
+  assert.match(h, /주요 소식 <b>1<\/b>/);
+  assert.match(h, /data-tf-kind="etc"[^>]*>[\s\S]*?기타<\/span> <b>2<\/b>/);
+  assert.match(h, /1건 표시 · 기타 2건은 '기타'를 누르면 보입니다/);
+  // 팀 칩 숫자 = 주요 소식 수(강원 1, 제주 0) — 기타만 있는 팀도 칩은 누를 수 있음
+  assert.match(h, /data-tf-team="gangwon"[^>]*>[\s\S]*?강원 <b>1<\/b>/);
+  assert.match(h, /data-tf-team="jeju"[^>]*aria-pressed="false"\s+title/);
+  // 기타 칩 → 기타만
+  h = TF.html(d, { kind: "etc" }, NOW);
+  assert.match(h, /etc 기사/);
+  assert.doesNotMatch(h, /departure 기사/);
+  // 팀 선택 → 그 팀 기타까지 전부
+  h = TF.html(d, { team: "jeju" }, NOW);
+  assert.equal((h.match(/etc 기사/g) || []).length, 2);
 });
