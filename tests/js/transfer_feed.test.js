@@ -31,7 +31,7 @@ test("feed_filters_kind_team_and_counts", () => {
   assert.match(h, /departure 기사/);
   assert.doesNotMatch(h, /etc 기사/);
   assert.match(h, /data-tf-kind="departure"[^>]*aria-pressed="true"/);
-  h = TF.html(base, { team: "jeju" }, NOW);
+  h = TF.html(base, { team: "jeju", kind: "etc" }, NOW);
   assert.match(h, /etc 기사/);
   assert.doesNotMatch(h, /departure 기사/);
   assert.match(h, /data-tf-team="jeju"[^>]*aria-pressed="true"/);
@@ -60,14 +60,44 @@ test("feed_hides_etc_by_default", () => {
   assert.match(h, /주요 소식 <b>1<\/b>/);
   assert.match(h, /data-tf-kind="etc"[^>]*>[\s\S]*?기타<\/span> <b>2<\/b>/);
   assert.match(h, /1건 표시 · 기타 2건은 '기타'를 누르면 보입니다/);
-  // 팀 칩 숫자 = 주요 소식 수(강원 1, 제주 0) — 기타만 있는 팀도 칩은 누를 수 있음
+  // 팀 칩 숫자 = 주요 소식 수(강원 1, 제주 0 → 흐림·비활성)
   assert.match(h, /data-tf-team="gangwon"[^>]*>[\s\S]*?강원 <b>1<\/b>/);
-  assert.match(h, /data-tf-team="jeju"[^>]*aria-pressed="false"\s+title/);
+  assert.match(h, /tf-zero" data-tf-team="jeju"[^>]*disabled/);
   // 기타 칩 → 기타만
   h = TF.html(d, { kind: "etc" }, NOW);
   assert.match(h, /etc 기사/);
   assert.doesNotMatch(h, /departure 기사/);
-  // 팀 선택 → 그 팀 기타까지 전부
+  // 팀 선택 + 주요 소식 → 그 팀 주요 소식만 (기타는 기타 칩으로)
   h = TF.html(d, { team: "jeju" }, NOW);
+  assert.doesNotMatch(h, /etc 기사/);
+  h = TF.html(d, { team: "jeju", kind: "etc" }, NOW);
   assert.equal((h.match(/etc 기사/g) || []).length, 2);
+});
+
+test("feed_live_counts_follow_filters", () => {
+  const d = { ...base, counts: { official: 1, departure: 2, etc: 1 }, clusters: [
+    c("departure", ["gangwon"]), c("departure", ["jeju"]), c("official", ["gangwon"]), c("etc", ["suwon"])] };
+  d.teams = base.teams.map(t => ({ ...t, n: 2 }));
+  // 결별 선택 → 팀 칩 = 결별 건수, 0건 팀은 흐림·비활성
+  let h = TF.html(d, { kind: "departure" }, NOW);
+  assert.match(h, /data-tf-team="gangwon"[^>]*>[\s\S]*?강원 <b>1<\/b>/);
+  assert.match(h, /data-tf-team="jeju"[^>]*>[\s\S]*?제주 <b>1<\/b>/);
+  assert.match(h, /class="tf-chip tf-tchip tf-zero" data-tf-team="suwon"[^>]*disabled/);
+  // 주요 소식 → 강원 2(결별+오피셜), 수원 0(기타만)
+  h = TF.html(d, {}, NOW);
+  assert.match(h, /data-tf-team="gangwon"[^>]*>[\s\S]*?강원 <b>2<\/b>/);
+  assert.match(h, /data-tf-team="suwon"[^>]*disabled/);
+  // 기타 선택 → 수원만 살아 있음
+  h = TF.html(d, { kind: "etc" }, NOW);
+  assert.match(h, /data-tf-team="suwon"[^>]*>[\s\S]*?수원 <b>1<\/b>/);
+  assert.match(h, /data-tf-team="gangwon"[^>]*disabled/);
+  // 팀 선택 → 분류 칩 = 그 팀 기준 (강원: 주요 2 · 결별 1 · 오피셜 1 · 루머 0 비활성)
+  h = TF.html(d, { team: "gangwon" }, NOW);
+  assert.match(h, /주요 소식 <b>2<\/b>/);
+  assert.match(h, /data-tf-kind="departure"[^>]*>[\s\S]*?결별<\/span> <b>1<\/b>/);
+  assert.match(h, /data-tf-kind="rumor"[^>]*disabled/);
+  // 선택된 칩은 0건이 돼도 눌러서 해제할 수 있게 비활성 안 함
+  h = TF.html(d, { kind: "departure", team: "suwon" }, NOW);
+  assert.doesNotMatch(h, /data-tf-team="suwon"[^>]*disabled/);
+  assert.doesNotMatch(h, /data-tf-kind="departure"[^>]*disabled/);
 });

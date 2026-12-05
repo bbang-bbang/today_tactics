@@ -9251,3 +9251,6 @@ body.match-strip-collapsed .flow-section-head .flow-hint { display: none; }
   .tf-teambar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; }
   .tf-tchip { flex: none; }
 }
+/* 고른 분류에 소식이 없는 팀 — 흐림 + 엠블럼 흑백 (숫자 0 과 함께 표시, 색만으로 구분 안 함) */
+.tf-tchip.tf-zero .tf-emb { filter: grayscale(1); }
+.tf-chip b { transition: color 0.15s ease-in-out; }
