@@ -324,6 +324,15 @@ qa('이적 소식: 구조·분류 5종(결별 포함)·http 링크만·묶음 �
     and all(c['lead']['url'].startswith(('http://', 'https://')) and c['n_sources'] >= 1 for c in d_tn['clusters'])
     and (sum(d_tn['counts'].values()) == len(d_tn['clusters']) or len(d_tn['clusters']) == 80)
     and _brief_status('/api/transfer-news?team=zz') == 404 and _brief_status('/api/transfer-news?team=suwon&days=x') == 400))
+d_tf = get('/api/transfer-news-feed?league=all')
+d_tf1 = get('/api/transfer-news-feed?league=k1')
+qa('이적시장 소식판: 29팀·팀별 건수 = 묶음 소속 수·같은 기사 중복 줄 없음·최신순·K1 필터·잘못된 리그 400', lambda: assert_(
+    len(d_tf['teams']) == 29 and {t['league'] for t in d_tf1['teams']} == {'K1'}
+    and all(t['n'] == sum(1 for c in d_tf['clusters'] if t['id'] in c['teams']) for t in d_tf['teams'])
+    and len({c['lead']['url'] for c in d_tf['clusters']}) == len(d_tf['clusters'])
+    and [c['lead']['published_ts'] for c in d_tf['clusters']] == sorted((c['lead']['published_ts'] for c in d_tf['clusters']), reverse=True)
+    and sum(d_tf['counts'].values()) == len(d_tf['clusters'])
+    and _brief_status('/api/transfer-news-feed?league=k3') == 400 and _brief_status('/api/transfer-news-feed?days=x') == 400))
 d_mvk = get('/api/team-recruit?team=suwon&max_value=1000000')
 qa('국내 후보 시장가치 상한', lambda: assert_(
     all(c['market_value'] is None or c['market_value'] <= 1000000 for n in d_mvk['needs'] for c in n['candidates'])

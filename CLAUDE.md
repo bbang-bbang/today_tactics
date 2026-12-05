@@ -60,6 +60,7 @@ today_tactics/
       workspace.js                   # 작업공간 탭 컨트롤러 + 지연 로딩(ttLazy) — 팀 탭 5모드(분석·비교·심화·영입·시즌 리뷰)
       pass_network.js                # 팀 패스 네트워크 (K리그 공식 패스 행렬)
       recruit.js                     # 팀 탭 '영입 추천' (/api/team-recruit)
+      transfer_news.js / transfer_feed.js  # 이적 소식 카드(영입 추천) / 상단 '이적시장' 탭 소식판
       season_review.js               # 팀 탭 '시즌 리뷰' (/api/season-review)
       # 그 외: insights.js·ins_charts.js·tt_charts.js·tt_dash.js(심화 인사이트), player_*.js, match_report.js 등
       # JS 공통 헬퍼(파일마다 같은 정의): ttEsc(HTML 이스케이프 — 외부 문자열은 반드시), ttSeason()(<body data-season>)
@@ -162,6 +163,7 @@ today_tactics/
 | `/api/season-review` | 팀 시즌 리뷰 (순위 흐름·분할 기록·핵심 선수·예측 적중) |
 | `/api/insights/top-performers` | 리그×세부 포지션 백분위 종합 점수 (영입 추천·시즌 리뷰가 재사용) |
 | `/api/pass-network` | 팀 패스 네트워크 (공식 패스 행렬) |
+| `/api/transfer-news`, `/api/transfer-news-feed` | 이적 소식(구글 뉴스 RSS 제목·링크) — 팀 카드 / 상단 '이적시장' 탭 소식판 |
 | `/api/update-status` | 헤더 신선도 배지 (`.update_status.json` + 크론 일정) |
 
 > 자체 순위 계산(시즌 리뷰·시뮬·승강 PO·순위 추이)은 **K리그 규정 '승점 → 다득점 → 득실차'** + K1 33라운드 뒤 파이널 A/B 분리(`_k1_split_set`). 메인 순위표(`/api/standings`)는 공식 API 그대로.

@@ -20,7 +20,8 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
 
     function safeUrl(u) { return /^https?:\/\/[^\s"'<>]+$/.test(u || "") ? u : null; }
 
-    function row(c, now) {
+    // extra = 칩 뒤에 붙일 HTML(이적시장 탭의 팀 배지 — 호출 측이 이스케이프)
+    function row(c, now, extra) {
         const it = c.lead || {};
         const url = safeUrl(it.url);
         const kind = KIND[it.kind] ? it.kind : "etc";
@@ -34,7 +35,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             : (more ? `<span class="tn-multi">기사 ${more + 1}건</span>` : "");
         return `<li class="tn-row">
             <span class="tn-kind tn-k-${kind}">${KIND[kind]}</span>
-            <div class="tn-main">${who}${title}
+            <div class="tn-main">${extra || ""}${who}${title}
                 <div class="tn-meta">${ttEsc(it.source || "")}${it.source ? " · " : ""}${ago(it.published_ts, now)}${src ? " · " : ""}${src}</div>
             </div></li>`;
     }
@@ -63,7 +64,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             <ul class="tn-notes">${notes}</ul></details>`;
     }
 
-    const api = { html, ago };
+    const api = { html, ago, row, KIND };
     if (root) root.ttTransferNews = api;
     if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : null);

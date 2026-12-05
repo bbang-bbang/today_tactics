@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="/static/img/favicon.png">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-    <link rel="stylesheet" href="/static/css/style.css?v=166">
+    <link rel="stylesheet" href="/static/css/style.css?v=167">
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="/static/js/boot.js?v=1"></script>
 </head>
@@ -53,6 +53,9 @@
             </button>
             <button class="ws-tab" data-ws="global" role="tab" aria-selected="false" tabindex="-1">
                 <span class="ws-tab-icon" aria-hidden="true">🌍</span><span class="ws-tab-label">해외리그</span>
+            </button>
+            <button class="ws-tab" data-ws="news" role="tab" aria-selected="false" tabindex="-1">
+                <span class="ws-tab-icon" aria-hidden="true">📰</span><span class="ws-tab-label">이적시장</span>
             </button>
         </nav>
         <!-- 선택 매치 요약 — 매치 선택 영역이 숨겨지는 탭(팀·선수·히트맵)에서만 노출. workspace.js 가 채움 -->
@@ -134,6 +137,10 @@
             </section>
             <section class="ws-panel hidden" id="ws-global" data-ws="global" role="tabpanel" aria-label="해외 리그 분석">
                 <div id="gl-root"></div>
+            </section>
+            <section class="ws-panel hidden" id="ws-news" data-ws="news" role="tabpanel" aria-label="이적시장 소식">
+                <!-- transfer_feed.js 가 채움 (지연 로딩) -->
+                <div id="tf-root" class="tf-wrap" aria-live="polite"></div>
             </section>
         </div>
 
@@ -1047,14 +1054,15 @@
         "tt_dash": "/static/js/tt_dash.js?v=2",
         "recruit_shortlist": "/static/js/recruit_shortlist.js?v=5",
         "recruit_sort": "/static/js/recruit_sort.js?v=1",
-            "transfer_news": "/static/js/transfer_news.js?v=2",
+            "transfer_news": "/static/js/transfer_news.js?v=3",
+            "transfer_feed": "/static/js/transfer_feed.js?v=1",
         "recruit": "/static/js/recruit.js?v=22",
         "squad_value": "/static/js/squad_value.js?v=2",
         "season_review": "/static/js/season_review.js?v=6"
     }</script>
 
     <!-- 작업공간 탭 컨트롤러 — 반드시 모든 모듈 스크립트 뒤에 로드 -->
-    <script src="/static/js/workspace.js?v=25"></script>
+    <script src="/static/js/workspace.js?v=26"></script>
 
     <!-- 온보딩 오버레이 -->
     <div id="onboarding-overlay" class="ob-overlay" style="display:none" aria-modal="true" role="dialog" aria-label="Today Tactics 소개">

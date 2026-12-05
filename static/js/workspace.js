@@ -1,4 +1,4 @@
-// workspace.js — 상위 작업공간 탭 컨트롤러 (전술판 / 경기예측 / 팀 / 선수)
+// workspace.js — 상위 작업공간 탭 컨트롤러 (전술판 / 경기예측 / 팀 / 선수 / 히트맵 / 해외리그 / 이적시장)
 //
 // 설계: 기존 DOM(섹션·모달)을 appendChild로 각 탭 패널에 "재배치"한다.
 // 노드를 옮겨도 id·이벤트 리스너가 보존되므로 각 모듈의 렌더 로직은 손대지 않는다.
@@ -17,6 +17,7 @@
         player:  $("ws-player"),
         heatmap: $("ws-heatmap"),
         global:  $("ws-global"),
+        news:    $("ws-news"),
     };
     if (!panels.tactics) return; // 셸 미존재 시 무동작(레거시 안전)
 
@@ -215,6 +216,12 @@
         },
         global() {
             if (window.initGlobalLeagueView) window.initGlobalLeagueView();
+        },
+        news() {
+            // 이적시장 소식판 — 행 렌더(transfer_news) 먼저, 그다음 소식판
+            lazyLoadSeq(["transfer_news", "transfer_feed"]).then(() => {
+                if (_current === "news" && window.ttTransferFeed) window.ttTransferFeed.show();
+            }).catch(lazyFail);
         },
     };
 

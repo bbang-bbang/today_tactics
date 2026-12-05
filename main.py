@@ -7827,40 +7827,43 @@ TRANSFER_NEWS_DB = os.path.join(BASE_DIR, "transfer_news.db")
 _TN_KINDS = ("official", "rumor", "renewal", "departure", "etc")
 
 
-@app.route("/api/transfer-news")
-@cached_response(ttl=1800)
-def transfer_news_api():
-    slug = (request.args.get("team") or "").strip().lower()
-    if slug not in _tn.TEAM_ALIASES:
-        return jsonify({"error": "unknown team"}), 404
+_TN_NOTES = ["구글 뉴스 검색 결과의 제목·언론사·날짜·링크만 보여 줍니다(본문은 원문 링크로).",
+             "분류(오피셜·루머·재계약·결별)는 제목 표현 기준 — 확정 여부는 구단 발표로 확인하세요.",
+             "같은 소식(같은 선수, 또는 제목에 같은 이름이 나오는 기사)은 7일 안이면 한 줄로 묶고 보도한 언론사 수를 표시합니다."]
+
+
+def _tn_days():
+    """?days= (1~90, 기본 30) — 잘못된 값이면 None."""
     try:
-        days = int(request.args.get("days") or 30)
+        return max(1, min(int(request.args.get("days") or 30), 90))
     except ValueError:
-        return jsonify({"error": "invalid days"}), 400
-    days = max(1, min(days, 90))
-    out = {"team": slug, "days": days, "available": False, "clusters": [], "counts": {k: 0 for k in _TN_KINDS},
-           "fetched_ts": None,
-           "notes": ["구글 뉴스 검색 결과의 제목·언론사·날짜·링크만 보여 줍니다(본문은 원문 링크로).",
-                     "분류(오피셜·루머·재계약·결별)는 제목 표현 기준 — 확정 여부는 구단 발표로 확인하세요.",
-                     "같은 소식(같은 선수, 또는 제목에 같은 이름이 나오는 기사)은 7일 안이면 한 줄로 묶고 보도한 언론사 수를 표시합니다."]}
+        return None
+
+
+def _tn_load(slugs, days):
+    """transfer_news.db → {slug: [item]} (읽을 때 제목으로 재분류 — 규칙 변경이 저장분에 즉시 반영, 이적 소식 아닌 기사는 빠짐)
+    + 최근 수집 시각. DB 없거나 읽기 실패면 None."""
     if not os.path.exists(TRANSFER_NEWS_DB):
-        return jsonify(out)
+        return None
     since = int(time.time()) - days * 86400
+    ph = ",".join("?" * len(slugs))
     try:
         conn = sqlite3.connect(f"file:{TRANSFER_NEWS_DB}?mode=ro", uri=True, timeout=10)
         try:
-            rows = conn.execute("""SELECT title, source, url, published_ts, kind, player_id FROM news
-                                   WHERE team_slug = ? AND published_ts >= ? ORDER BY published_ts DESC LIMIT 300""",
-                                (slug, since)).fetchall()
+            rows = conn.execute("SELECT team_slug, title, source, url, published_ts, player_id FROM news "
+                                "WHERE team_slug IN (" + ph + ") AND published_ts >= ? ORDER BY published_ts DESC",
+                                [*slugs, since]).fetchall()
             fetched = conn.execute("SELECT MAX(fetched_ts) FROM news").fetchone()[0]
         finally:
             conn.close()
     except sqlite3.Error:
-        return jsonify(out)
-    # 분류는 읽을 때 제목으로 다시 — 규칙을 고치면 이미 저장된 기사에도 바로 반영(규칙상 이적 소식 아닌 기사는 빠짐)
-    items = [{"title": r[0], "source": r[1], "url": _tn.safe_url(r[2]), "published_ts": r[3], "kind": k, "player_id": r[5]}
-             for r in rows for k in [_tn.classify(r[0])] if k in _TN_KINDS and _tn.safe_url(r[2])]
-    pids = sorted({it["player_id"] for it in items if it["player_id"]})
+        return None
+    by = {s: [] for s in slugs}
+    for slug, title, source, url, ts, pid in rows:
+        k, u = _tn.classify(title), _tn.safe_url(url)
+        if k in _TN_KINDS and u and len(by[slug]) < 300:
+            by[slug].append({"title": title, "source": source, "url": u, "published_ts": ts, "kind": k, "player_id": pid})
+    pids = sorted({it["player_id"] for its in by.values() for it in its if it["player_id"]})
     names = {}
     if pids:
         pc = sqlite3.connect(DB_PATH)
@@ -7872,12 +7875,78 @@ def transfer_news_api():
                     names[pid] = nm
         finally:
             pc.close()
-    for it in items:
-        it["player_name"] = names.get(it["player_id"]) if it["player_id"] else None
-    clusters = _tn.cluster(items)
+    for its in by.values():
+        for it in its:
+            it["player_name"] = names.get(it["player_id"]) if it["player_id"] else None
+    return by, fetched
+
+
+@app.route("/api/transfer-news")
+@cached_response(ttl=1800)
+def transfer_news_api():
+    slug = (request.args.get("team") or "").strip().lower()
+    if slug not in _tn.TEAM_ALIASES:
+        return jsonify({"error": "unknown team"}), 404
+    days = _tn_days()
+    if days is None:
+        return jsonify({"error": "invalid days"}), 400
+    out = {"team": slug, "days": days, "available": False, "clusters": [], "counts": {k: 0 for k in _TN_KINDS},
+           "fetched_ts": None, "notes": _TN_NOTES}
+    loaded = _tn_load([slug], days)
+    if loaded is None:
+        return jsonify(out)
+    by, fetched = loaded
+    clusters = _tn.cluster(by[slug])
     for c in clusters:
         out["counts"][c["lead"]["kind"]] += 1
     out.update(available=True, clusters=clusters[:80], fetched_ts=fetched)
+    return jsonify(out)
+
+
+@app.route("/api/transfer-news-feed")
+@cached_response(ttl=1800)
+def transfer_news_feed_api():
+    """리그 전체 이적 소식판 — 팀별로 묶은 뒤, 같은 기사가 든 다른 팀 묶음은 한 줄로 합침(teams = 관련 팀 전부)."""
+    league = (request.args.get("league") or "all").strip().lower()
+    if league not in ("all", "k1", "k2"):
+        return jsonify({"error": "invalid league"}), 400
+    days = _tn_days()
+    if days is None:
+        return jsonify({"error": "invalid days"}), 400
+    meta = {t["id"]: t for t in TEAMS if t["id"] in _tn.TEAM_ALIASES and t.get("league") in ("K1", "K2")}
+    slugs = [s for s in _tn.TEAM_ALIASES if s in meta and (league == "all" or meta[s]["league"].lower() == league)]
+    out = {"league": league, "days": days, "available": False, "clusters": [], "counts": {k: 0 for k in _TN_KINDS},
+           "teams": [{"id": s, "short": meta[s]["short"], "league": meta[s]["league"], "emblem": meta[s]["emblem"], "n": 0}
+                     for s in slugs],
+           "fetched_ts": None, "notes": _TN_NOTES}
+    loaded = _tn_load(slugs, days) if slugs else None
+    if loaded is None:
+        return jsonify(out)
+    by, fetched = loaded
+    merged = []          # [{lead, more, teams, _urls}]
+    for slug in slugs:
+        for c in _tn.cluster(by[slug]):
+            urls = {x["url"] for x in [c["lead"], *c["more"]]}
+            hit = next((m for m in merged if m["_urls"] & urls and m["lead"]["kind"] == c["lead"]["kind"]), None)
+            if hit:
+                hit["teams"].append(slug)
+                seen = hit["_urls"]
+                hit["more"].extend(x for x in [c["lead"], *c["more"]] if x["url"] not in seen and x["url"] != hit["lead"]["url"])
+                hit["_urls"] |= urls
+            else:
+                merged.append({**c, "teams": [slug], "_urls": urls})
+    for m in merged:
+        del m["_urls"]
+        m["n_sources"] = len({x.get("source") for x in [m["lead"], *m["more"]] if x.get("source")}) or 1
+        out["counts"][m["lead"]["kind"]] += 1
+    n_by = {}
+    for m in merged:
+        for s in m["teams"]:
+            n_by[s] = n_by.get(s, 0) + 1
+    for t in out["teams"]:
+        t["n"] = n_by.get(t["id"], 0)
+    merged.sort(key=lambda m: -(m["lead"].get("published_ts") or 0))
+    out.update(available=True, clusters=merged[:300], fetched_ts=fetched)
     return jsonify(out)
 
 
