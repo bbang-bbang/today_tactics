@@ -36,8 +36,16 @@ test("transfer_news_unavailable_and_empty", () => {
   assert.match(TN.html({ available: false }, NOW), /수집 전/);
   const h = TN.html({ ...base, counts: {}, clusters: [c("etc")] }, NOW);
   assert.match(h, /이적 언급 기사 1건/);
-  assert.match(h, /오피셜·루머·재계약 소식이 없습니다/);
+  assert.match(h, /오피셜·루머·재계약·결별 소식이 없습니다/);
   assert.doesNotMatch(h, /<details class="tn-card" open>/);
+});
+
+test("transfer_news_departure_kind", () => {
+  const h = TN.html({ ...base, counts: { departure: 1 }, clusters: [c("departure", { player_name: "이기혁" })] }, NOW);
+  assert.match(h, /class="tn-kind tn-k-departure">결별</);
+  assert.match(h, /결별 <b>1<\/b>/);
+  assert.match(h, /<details class="tn-card" open>/);   // 결별도 주요 소식 — 기타로 접히지 않음
+  assert.doesNotMatch(h, /이적 언급 기사/);
 });
 
 test("transfer_news_ago", () => {

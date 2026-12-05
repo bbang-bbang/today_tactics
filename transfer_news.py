@@ -1,7 +1,7 @@
 """이적시장 소식(찌라시·오피셜) 순수 로직 (2026-12-05) — 크롤러(crawlers/collect_transfer_news.py)와 API(main.py)가 공유.
 
 원칙: 뉴스 '제목·언론사·날짜·링크'만 다룬다(본문 저장 안 함 — 클릭하면 원문으로).
-분류는 제목 키워드 규칙(재계약 > 오피셜 > 루머 > 기타), 팀은 제목에 팀 별칭이 있을 때만 연결,
+분류는 제목 키워드 규칙(재계약 > 결별 > 오피셜 > 루머 > 기타), 팀은 제목에 팀 별칭이 있을 때만 연결,
 선수는 제목에 그 팀 선수 한글 이름이 '단어 경계'로 있을 때만 연결(2글자 이름 오연결 방지).
 """
 import re
@@ -41,16 +41,31 @@ TEAM_ALIASES = {
     "yongin": ["용인FC", "용인 FC", "용인시민축구단"],
 }
 
-# 제목 키워드 — 앞에서부터 우선(재계약 > 오피셜 > 루머). 하나도 없고 '이적 관련 단어'도 없으면 제외
+# 짧은 지역명 별칭 — 그 팀 이름으로 검색해 받은 기사에서만 씀(teams_in searched=). 실측(12/5): 제목은 '강원'·'부산'처럼
+# 짧게 쓰는 일이 많아 정식 별칭만으로는 실제 이적 기사가 빠짐. 지역에 K1·K2 팀이 하나뿐인 구단만 —
+# '수원'(삼성·FC)·'서울'(FC서울·이랜드)은 겹치고, 김포·화성·용인·파주·김해·천안·청주·아산·안산은 지역 뉴스('공공임대')가 섞임
+SHORT_ALIASES = {
+    "ulsan": "울산", "jeju": "제주", "daejeon": "대전", "incheon": "인천", "gangwon": "강원", "gwangju": "광주",
+    "bucheon": "부천", "anyang": "안양", "gimcheon": "김천", "busan": "부산", "jeonnam": "전남", "seongnam": "성남",
+    "daegu": "대구", "gyeongnam": "경남",
+}
+
+# 제목 키워드 — 앞에서부터 우선(결별 부정형 > 재계약 > 결별 > 오피셜 > 루머). 하나도 없고 '이적 관련 단어'도 없으면 제외
 KW_RENEWAL = ("재계약", "계약 연장", "계약연장", "연장계약", "연장 계약")
+# 재계약 단어가 있어도 부정형이면 결별 — '재계약 않기로'·'계약 연장하지 않기로'
+KW_RENEWAL_NOT = ("재계약 않", "재계약하지 않", "재계약 안 ", "연장하지 않", "연장 않", "재계약 불발", "재계약 결렬")
+KW_DEPART = ("결별", "작별", "이별", "떠난다", "방출", "계약 만료", "계약 해지", "동행 마무리", "동행 마침표", "동행 종료")
+# '떠나는'·'떠날'은 '원정 떠나는'(12/5 실측)처럼 이동에도 쓰여 제외   # '협상 결렬'은 결별 아님(무산된 루머)
 # 확정 표현 자체로 오피셜 · 말머리('[오피셜]' 등)는 이적 단어가 함께 있을 때만 — 실측(12/5): 수상 기사에도 '[오피셜]'이 붙음
 KW_OFFICIAL = ("입단", "영입 확정", "영입 완료", "이적 확정", "합류 확정", "임대 확정", "새 둥지", "품었다", "품에 안",
-               "유니폼 입", "완전 이적 확정")
+               "완전 이적 확정")   # '유니폼 입'은 행사 기사('유니폼 입고 키즈 투어')에도 쓰여 제외
 KW_OFFICIAL_TAG = ("오피셜", "[공식]", "공식 발표", "공식발표")
-KW_EXCLUDE = ("수상", "이달의", "MVP", "베스트 11", "베스트11", "베스트일레븐", "시상", "라운드 베스트", "대표팀", "발탁", "소집")   # 대표팀 합류·발탁은 이적 아님
+KW_EXCLUDE = ("수상", "이달의", "MVP", "베스트 11", "베스트11", "베스트일레븐", "시상", "라운드 베스트", "대표팀", "발탁", "소집",   # 대표팀 합류·발탁은 이적 아님
+              "후원", "스폰서", "이적 현황", "All Football")   # 스폰서 계약·이적 현황 집계 페이지
 KW_RUMOR = ("관심", "접촉", "협상", "임박", "유력", "이적설", "영입설", "러브콜", "영입 추진", "이적 추진", "노린다", "노려",
             "눈독", "타깃", "근접", "가능성", "영입 경쟁", "행 유력", "설(說)", "후보")
-KW_TRANSFER = ("영입", "이적", "임대", "재계약", "입단", "계약", "합류", "트레이드", "FA")   # '오피셜' 말머리는 이적 단어 아님
+KW_TRANSFER = ("영입", "이적", "임대", "재계약", "입단", "계약", "합류", "트레이드", "FA",
+               "사령탑", "선임")   # '오피셜' 말머리는 이적 단어 아님 · 감독 교체(사령탑·선임)도 스쿼드 소식
 
 _HANGUL = re.compile(r"[가-힣]")
 
@@ -64,12 +79,16 @@ def strip_source(title, source):
 
 
 def classify(title):
-    """'renewal' | 'official' | 'rumor' | 'etc' | None(이적 소식 아님)."""
+    """'renewal' | 'departure' | 'official' | 'rumor' | 'etc' | None(이적 소식 아님)."""
     t = title or ""
     if any(k in t for k in KW_EXCLUDE):
         return None
+    if any(k in t for k in KW_RENEWAL_NOT):
+        return "departure"
     if any(k in t for k in KW_RENEWAL):
         return "renewal"
+    if any(k in t for k in KW_DEPART):
+        return "departure"
     has_transfer = any(k in t for k in KW_TRANSFER)
     if any(k in t for k in KW_OFFICIAL) or (has_transfer and any(k in t for k in KW_OFFICIAL_TAG)):
         return "official"
@@ -78,10 +97,18 @@ def classify(title):
     return "etc" if any(k in t for k in KW_TRANSFER) else None
 
 
-def teams_in(title):
-    """제목에 별칭이 있는 팀 slug 목록 (긴 별칭 우선 — '수원FC' 가 '수원삼성'으로 잡히지 않게 서로 겹치지 않는 별칭만 씀)."""
+def teams_in(title, searched=None):
+    """제목에 별칭이 있는 팀 slug 목록 (긴 별칭 우선 — '수원FC' 가 '수원삼성'으로 잡히지 않게 서로 겹치지 않는 별칭만 씀).
+    searched = 이 기사를 찾은 검색의 팀 — 그 팀만 짧은 지역명(SHORT_ALIASES, 앞이 한글이 아닐 때)으로도 연결."""
     t = title or ""
-    return [slug for slug, al in TEAM_ALIASES.items() if any(a in t for a in al)]
+    out = [slug for slug, al in TEAM_ALIASES.items() if any(a in t for a in al)]
+    short = SHORT_ALIASES.get(searched)
+    if short and searched not in out:
+        for m in re.finditer(re.escape(short), t):
+            if m.start() == 0 or not _HANGUL.match(t[m.start() - 1]):
+                out.append(searched)
+                break
+    return out
 
 
 def _bounded(title, name):
@@ -143,20 +170,61 @@ def now_ts():
     return int(datetime.now(timezone.utc).timestamp())
 
 
+# 선수 연결 없는 기사 묶음용 — 여러 소식에 흔히 나오는 단어는 '고유 단어'가 아님
+_STOP = {
+    "오피셜", "공식발표", "단독", "이적시장", "올시즌", "이번시즌", "다음시즌", "끝으로", "재계약", "사령탑", "공격수", "수비수",
+    "미드필더", "골키퍼", "외국인", "유망주", "베테랑", "국가대표", "대표팀", "K리그", "프로축구", "축구단", "시민구단", "도민구단",
+    "브라질", "포르투갈", "일본인", "콜롬비아", "아르헨티나", "스페인", "이탈리아", "프랑스", "잉글랜드", "오스트리아", "세르비아",
+    "호주", "우즈베키스탄", "몬테네그로", "유럽파", "장기계약", "완전영입", "상호", "합의", "체결", "후임",
+}
+for _al in TEAM_ALIASES.values():
+    _STOP.update(re.findall(r"[가-힣]{2,}", " ".join(_al)))
+_STOP.update(SHORT_ALIASES.values())
+_PARTICLE = "과와이가은는을를의도로에"
+_VERBISH = "다던고며게서로면요죠니"
+
+
+def _tokens(title):
+    """제목의 '고유 단어' — 3글자↑ 한글(조사 떼고)·4글자↑ 영문, 흔한 단어·팀 이름·서술어 끝('…다'·'…던') 제외.
+    사람 이름(김지호)·구단 이름(잘츠부르크)이 주로 남음."""
+    out = set()
+    for w in re.findall(r"[가-힣]{2,}|[A-Za-z]{4,}", title or ""):
+        if _HANGUL.match(w[0]):
+            if len(w) >= 3 and w[-1] in _PARTICLE:   # '감독과'→'감독'(버림) · 이름이 조사 글자로 끝나면 덜 묶일 뿐 잘못 묶이진 않음
+                w = w[:-1]
+            if len(w) < 3 or w[-1] in _VERBISH or w in _STOP:
+                continue
+        elif w in _STOP:
+            continue
+        out.add(w.lower())
+    return out
+
+
 def cluster(items, window_days=7):
-    """최신순 항목 → 같은 선수·같은 분류·window 안 기사를 한 묶음으로. 선수 없는 기사는 같은 제목(정규화)끼리만 묶음.
+    """최신순 항목 → 같은 선수·같은 분류·window 안 기사를 한 묶음으로. 선수 없는 기사(유스·감독 등)는
+    같은 분류·window 안에서 '고유 단어'(_tokens)가 묶음 대표 기사와 하나라도 겹치면 묶음 (12/5 실측: 같은 소식 25줄).
     반환 [{lead, more:[...], n_sources}] (lead = 묶음에서 가장 최근 기사)."""
     w = window_days * 86400
     out = []
-    for it in sorted(items, key=lambda x: -(x.get("published_ts") or 0)):
-        key = ("p", it["player_id"], it["kind"]) if it.get("player_id") else ("t", re.sub(r"\W+", "", it["title"]))
+    # 주요 분류 먼저 묶고, '기타'(분류 안 된 이적 언급)는 같은 소식의 주요 묶음이 있으면 거기에 붙임 (12/5 실측: 김지호 오피셜 10 + 기타 17)
+    ordered = sorted(items, key=lambda x: (x.get("kind") == "etc", -(x.get("published_ts") or 0)))
+    for it in ordered:
+        pid = it.get("player_id")
+        toks = set() if pid else (_tokens(it["title"]) or {"#" + re.sub(r"\W+", "", it["title"])})
         for c in out:
-            if c["_key"] == key and abs((c["lead"].get("published_ts") or 0) - (it.get("published_ts") or 0)) <= w:
+            if abs((c["lead"].get("published_ts") or 0) - (it.get("published_ts") or 0)) > w:
+                continue
+            if c["lead"]["kind"] != it["kind"] and it["kind"] != "etc":
+                continue
+            same_player = pid and c["_pid"] == pid
+            same_story = not pid and not c["_pid"] and toks & c["_toks"]
+            if same_player or same_story:
                 c["more"].append(it)
                 break
         else:
-            out.append({"_key": key, "lead": it, "more": []})
+            out.append({"_pid": pid, "_toks": toks, "lead": it, "more": []})
+    out.sort(key=lambda c: -(c["lead"].get("published_ts") or 0))
     for c in out:
         c["n_sources"] = len({x.get("source") for x in [c["lead"], *c["more"]] if x.get("source")}) or 1
-        del c["_key"]
+        del c["_pid"], c["_toks"]
     return out

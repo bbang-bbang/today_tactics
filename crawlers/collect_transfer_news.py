@@ -45,7 +45,7 @@ CREATE TABLE IF NOT EXISTS news (
     source       TEXT,
     url          TEXT NOT NULL,
     published_ts INTEGER,
-    kind         TEXT NOT NULL,          -- official | rumor | renewal | etc
+    kind         TEXT NOT NULL,          -- official | rumor | renewal | departure | etc
     player_id    INTEGER,                -- players.db players.id (제목에 이름이 있을 때만)
     provider     TEXT NOT NULL,          -- google_news
     fetched_ts   INTEGER NOT NULL,
@@ -118,12 +118,13 @@ def collect(slugs, days, provider="google_news", sleep=1.5):
             stats[slug] = {"error": str(e)[:120]}
             print(f"  [{slug}] 실패: {e}")
             continue
-        st = {"fetched": len(items), "kept": 0, "official": 0, "rumor": 0, "renewal": 0, "etc": 0}
+        st = {"fetched": len(items), "kept": 0, "official": 0, "rumor": 0, "renewal": 0, "departure": 0, "etc": 0}
         for it in items:
             kind = classify(it["title"])
             if not kind:
                 continue
-            for team in teams_in(it["title"]):          # 검색한 팀이 아니어도 제목에 있으면 그 팀 소식으로도 저장
+            # 검색한 팀이 아니어도 제목에 정식 별칭이 있으면 그 팀 소식으로도 저장 · 짧은 지역명은 검색한 팀만
+            for team in teams_in(it["title"], searched=slug):
                 key = (it["guid"], team)
                 if key in rows:
                     continue
@@ -133,7 +134,7 @@ def collect(slugs, days, provider="google_news", sleep=1.5):
                     st["kept"] += 1
                     st[kind] += 1
         stats[slug] = st
-        print(f"  [{slug}] 받음 {st['fetched']} · 저장 대상 {st['kept']} (오피셜 {st['official']} · 루머 {st['rumor']} · 재계약 {st['renewal']} · 기타 {st['etc']})")
+        print(f"  [{slug}] 받음 {st['fetched']} · 저장 대상 {st['kept']} (오피셜 {st['official']} · 루머 {st['rumor']} · 재계약 {st['renewal']} · 결별 {st['departure']} · 기타 {st['etc']})")
     return list(rows.values()), stats
 
 

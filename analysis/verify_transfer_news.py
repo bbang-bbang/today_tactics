@@ -39,12 +39,32 @@ check("오피셜 + 영입은 오피셜", classify("[오피셜] 광주FC, 국가�
 check("대표팀 합류 제외", classify("[오피셜] 김민수, U-21 대표팀 합류 불발… 수원 삼성 김결 대체 발탁"), None)
 check("연장계약 = 재계약", classify("[오피셜] 대구FC, 김형진과 2028년까지 연장계약 체결"), "renewal")
 check("우선지명 영입은 기타(확정이지만 말머리 없음)", classify("FC서울, 오산고 우선지명 3명 영입"), "etc")
+# 실측(12/5 운영 dry-run): 결별·작별 기사가 전부 빠지고, '재계약 않기로'가 재계약으로 잡힘
+check("결별", classify("월드컵 무대 누빈 이기혁, 강원과 결별 수순…겨울 이적시장서 새 둥지 찾는다"), "departure")
+check("재계약 않기로 = 결별", classify("김현석 울산 감독, 올 시즌 끝으로 지휘봉 내려놓는다…재계약 않기로"), "departure")
+check("계약 연장하지 않기로 = 결별", classify("[오피셜] 김현석 감독, 한 시즌 만에 울산과 작별…계약 연장하지 않기로 상호 합의"), "departure")
+check("떠난다", classify("'2026 최고의 한해' 보낸 이기혁, 올 시즌 끝나고 강원 떠난다...김병지 대표 \"100% 이적\""), "departure")
+check("사령탑 후보 = 루머", classify("日 축구 역대 최다승 명장, 울산 HD 사령탑 후보로 부상"), "rumor")
+check("재계약 추진 = 재계약(협상 단계)", classify("‘슈퍼 골리’ 송범근, 전북과 장기 재계약 추진…4년 이상"), "renewal")
+check("원정 '떠나는'은 결별 아님", classify("대구 원정 떠나는 김해FC... ‘설기현호 첫 승 도전’"), None)
+check("유니폼 입고 행사는 아님", classify("'유니폼 입고 그라운드로!' 용인FC, 어린이 맞춤형 ‘미르스타디움 키즈 투어’ 운영"), None)
+check("후원계약 아님", classify("수원FC, 험멜코리아 후원계약 2028시즌까지 연장"), None)
+check("이적 현황 페이지 아님", classify("화성 FC 이적 현황: 이적시장별 영입·방출 | All Football"), None)
+check("동행 마무리 = 결별", classify("[오피셜] 또다시 사령탑 교체 카드 꺼내 들었다…경남FC, 배성재 감독과 동행 마무리 '후임 물색 절차 돌입'"), "departure")
+check("은퇴는 아님",classify("프로 통산 374경기 오재석, 6일 울산 HD전서 17년 현역 생활 마침표"), None)
 
 # 팀 연결 — 겹치는 이름 구분
 check("수원FC ≠ 수원삼성", teams_in("수원FC, 외국인 공격수 영입"), ["suwon_fc"])
 check("수원삼성", teams_in("수원삼성, 김철수 영입"), ["suwon"])
 check("두 팀", sorted(teams_in("전북현대 김철수, FC서울 이적 임박")), ["fcseoul", "jeonbuk"])
 check("팀 없음", teams_in("K리그 이적시장 개막"), [])
+# 짧은 지역명 — 그 팀으로 검색해 받은 기사에서만, 지역이 한 팀뿐인 구단만
+check("짧은 이름(검색한 팀)", teams_in("[단독]'전 국대 MF' 강원 김동현, FA로 제주행", searched="gangwon"), ["gangwon"])
+check("짧은 이름은 검색 안 한 팀엔 안 붙음", teams_in("[단독]'전 국대 MF' 강원 김동현, FA로 제주행"), [])
+check("짧은 이름 + 다른 팀 정식 별칭", sorted(teams_in("'포항서 부산 이적' 김철수", searched="busan")), ["busan", "pohang"])
+check("'수원'은 짧은 이름 없음(두 팀)", teams_in("홍정호 수원 이적 후 첫 승격", searched="suwon"), [])
+check("소도시는 짧은 이름 없음(김포 지역 뉴스)", teams_in("김포한강2 주민들 공공임대 비율 유지", searched="gimpo"), [])
+check("단어 안쪽 지역명 아님", teams_in("남대구 지역 임대 아파트", searched="daegu"), [])
 
 # 선수 연결 — 단어 경계·조사 허용·2글자 이름 오연결 방지
 ps = [(1, "김철수"), (2, "야고"), (3, "이적"), (4, "박철")]
@@ -69,6 +89,30 @@ items = [
 ]
 group_sources(items)
 check("7일 안 서로 다른 언론사 수", [x["n_sources"] for x in items], [2, 2, 2, 1, 1])
+
+# 선수 연결 없는 기사(유스·감독) — 제목의 고유 단어가 겹치면 한 묶음 (실측 12/5: 대전 김지호 기사 25줄)
+T = 1796000000
+def _it(title, kind="official", ts=0, src="A"):
+    return {"title": title, "kind": kind, "player_id": None, "published_ts": T - ts, "source": src}
+cl = cluster([
+    _it("대전 유스 출신 김지호, 오스트리아 명문 잘츠부르크 이적 확정"),
+    _it("[오피셜] 대전 유스 또 일냈다! 김지호, 황희찬-홀란 성장했던 잘츠부르크 이적", ts=3600, src="B"),
+    _it("[공식발표] '대전 성골 유스' 김지호, 오스트리아 명문 레드불잘츠부르크 이적", ts=7200, src="C"),
+    _it("대전하나, 외국인 공격수 마사와 결별", kind="departure"),
+    _it("대전, 브라질 공격수 영입 확정"),
+])
+check("고유 단어 겹치는 기사 묶음", sorted(len(c["more"]) + 1 for c in cl), [1, 1, 3])
+check("묶음 언론사 수", max(c["n_sources"] for c in cl), 3)
+cl = cluster([_it("[오피셜] 울산, 김현석 감독과 올 시즌 끝으로 결별", kind="departure"),
+              _it("김현석 감독, 올시즌 끝으로 울산HD 떠난다", kind="departure", ts=60, src="B"),
+              _it("[오피셜] 경남FC, 배성재 감독과 결별", kind="departure", ts=120, src="C")])
+check("감독 이름으로 묶고 다른 감독은 따로", sorted(len(c["more"]) + 1 for c in cl), [1, 2])
+cl = cluster([_it("대전 성골 김지호, 오스트리아 잘츠부르크 이적", kind="etc", ts=0, src="A"),
+              _it("[오피셜] 김지호, 잘츠부르크 입단", kind="official", ts=3600, src="B"),
+              _it("대전, 외국인 감독 후보 물색", kind="etc", ts=60, src="C")])
+check("'기타'는 같은 소식의 주요 분류 묶음에 합침", sorted((c["lead"]["kind"], len(c["more"]) + 1) for c in cl), [("etc", 1), ("official", 2)])
+cl = cluster([_it("김지호 잘츠부르크 이적", ts=0), _it("김지호 잘츠부르크 이적 확정", ts=86400 * 10)])
+check("7일 넘으면 따로", len(cl), 2)
 
 print(f"\n{'OK' if not fails else 'FAIL'} — 실패 {fails}건")
 sys.exit(1 if fails else 0)

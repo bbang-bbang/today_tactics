@@ -7824,7 +7824,7 @@ def _rc_reason(n):
 # ── 이적 소식(찌라시·오피셜) (2026-12-05) — crawlers/collect_transfer_news.py 가 만든 transfer_news.db ─────────
 # 구글 뉴스 RSS의 제목·언론사·날짜·링크만(본문 없음). 분류는 제목 키워드 규칙이라 '보도 기준' — 화면에 그렇게 표시.
 TRANSFER_NEWS_DB = os.path.join(BASE_DIR, "transfer_news.db")
-_TN_KINDS = ("official", "rumor", "renewal", "etc")
+_TN_KINDS = ("official", "rumor", "renewal", "departure", "etc")
 
 
 @app.route("/api/transfer-news")
@@ -7841,8 +7841,8 @@ def transfer_news_api():
     out = {"team": slug, "days": days, "available": False, "clusters": [], "counts": {k: 0 for k in _TN_KINDS},
            "fetched_ts": None,
            "notes": ["구글 뉴스 검색 결과의 제목·언론사·날짜·링크만 보여 줍니다(본문은 원문 링크로).",
-                     "분류(오피셜·루머·재계약)는 제목 표현 기준 — 확정 여부는 구단 발표로 확인하세요.",
-                     "같은 선수·같은 분류 기사는 7일 안이면 한 줄로 묶고 보도한 언론사 수를 표시합니다."]}
+                     "분류(오피셜·루머·재계약·결별)는 제목 표현 기준 — 확정 여부는 구단 발표로 확인하세요.",
+                     "같은 소식(같은 선수, 또는 제목에 같은 이름이 나오는 기사)은 7일 안이면 한 줄로 묶고 보도한 언론사 수를 표시합니다."]}
     if not os.path.exists(TRANSFER_NEWS_DB):
         return jsonify(out)
     since = int(time.time()) - days * 86400
@@ -7857,8 +7857,9 @@ def transfer_news_api():
             conn.close()
     except sqlite3.Error:
         return jsonify(out)
-    items = [{"title": r[0], "source": r[1], "url": _tn.safe_url(r[2]), "published_ts": r[3], "kind": r[4], "player_id": r[5]}
-             for r in rows if r[4] in _TN_KINDS and _tn.safe_url(r[2])]
+    # 분류는 읽을 때 제목으로 다시 — 규칙을 고치면 이미 저장된 기사에도 바로 반영(규칙상 이적 소식 아닌 기사는 빠짐)
+    items = [{"title": r[0], "source": r[1], "url": _tn.safe_url(r[2]), "published_ts": r[3], "kind": k, "player_id": r[5]}
+             for r in rows for k in [_tn.classify(r[0])] if k in _TN_KINDS and _tn.safe_url(r[2])]
     pids = sorted({it["player_id"] for it in items if it["player_id"]})
     names = {}
     if pids:

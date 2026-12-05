@@ -9201,6 +9201,7 @@ body.match-strip-collapsed .flow-section-head .flow-hint { display: none; }
 .tn-k-official { background: #4ade80; color: #052e16; }
 .tn-k-rumor { background: #fbbf24; color: #1e293b; }
 .tn-k-renewal { background: #93c5fd; color: #0f172a; }
+.tn-k-departure { background: #fda4af; color: #4c0519; }
 .tn-k-etc { background: rgba(255, 255, 255, 0.08); color: #cbd5e1; }
 .tn-main { min-width: 0; font-size: 13px; }
 .tn-player { display: inline-block; margin-right: 6px; padding: 0 6px; border-radius: 4px; background: rgba(96, 165, 250, 0.18); color: #bfdbfe; font-size: 12px; font-weight: 700; }

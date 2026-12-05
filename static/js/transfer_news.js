@@ -2,11 +2,11 @@
 function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
 /* transfer_news.js — 팀 탭 '영입 추천' 위 '📰 이적 소식' 카드 (2026-12-05). 순수 렌더(tests/js/transfer_news.test.js).
  * /api/transfer-news 응답 → 접힌 카드. 분류는 글자 칩(색만으로 구분하지 않음), 링크는 새 탭 + noopener.
- * '기타'(이적 언급 기사)는 따로 한 번 더 접음 — 오피셜·루머·재계약이 먼저 보이게. */
+ * '기타'(이적 언급 기사)는 따로 한 번 더 접음 — 오피셜·루머·재계약·결별이 먼저 보이게. */
 (function (root) {
     "use strict";
-    const KIND = { official: "오피셜", rumor: "루머", renewal: "재계약", etc: "기타" };
-    const ORDER = ["official", "rumor", "renewal"];
+    const KIND = { official: "오피셜", rumor: "루머", renewal: "재계약", departure: "결별", etc: "기타" };
+    const ORDER = ["official", "rumor", "renewal", "departure"];
 
     function ago(ts, now) {
         if (!ts) return "";
@@ -53,7 +53,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         const chips = ORDER.filter(k => cnt[k]).map(k => `${KIND[k]} <b>${cnt[k]}</b>`).join(" · ");
         const summary = chips || (etc.length ? `이적 언급 기사 ${etc.length}건` : "소식 없음");
         const list = main.length ? `<ul class="tn-list">${main.map(c => row(c, now)).join("")}</ul>`
-            : `<p class="tn-empty">최근 ${ttEsc(d.days)}일 오피셜·루머·재계약 소식이 없습니다.</p>`;
+            : `<p class="tn-empty">최근 ${ttEsc(d.days)}일 오피셜·루머·재계약·결별 소식이 없습니다.</p>`;
         const etcHtml = etc.length ? `<details class="tn-etc"><summary>이적 언급 기사 ${etc.length}건 더 보기</summary>
             <ul class="tn-list">${etc.map(c => row(c, now)).join("")}</ul></details>` : "";
         const notes = (d.notes || []).map(n => `<li>${ttEsc(n)}</li>`).join("");
