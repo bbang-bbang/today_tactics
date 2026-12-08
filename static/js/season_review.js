@@ -188,8 +188,8 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
             <section class="sr-card"><h3>홈·원정 / 전·후반기</h3>${splitsHtml(d.splits)}</section>
             <section class="sr-card"><h3>월별</h3>${monthlyHtml(d.monthly)}</section>
         </div>
-        <div class="sr-grid2">
-            <section class="sr-card"><h3>핵심 선수 <span class="sr-muted">종합 점수 · 900분+</span></h3>${playersHtml(d)}</section>
+        <section class="sr-card"><h3>핵심 선수 <span class="sr-muted">종합 점수 · 900분+</span></h3>${playersHtml(d)}</section>
+        <details class="sp-more"><summary>시즌 기록 더 보기 — 연속 기록 · 상대별 · 예측 비교</summary>
             <section class="sr-card"><h3>기록</h3>
                 <ul class="sr-list">
                     <li>최다 연승 <b>${sk.win}</b> · 최장 무패 <b>${sk.unbeaten}</b> · 최다 연패 <b>${sk.loss}</b> · 최장 무승 <b>${sk.winless}</b></li>
@@ -199,12 +199,11 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
                 <h4 class="sr-sub">강했던 상대 <span class="sr-muted">2경기 이상</span></h4>${oppHtml(d.best_opps, "2경기 이상 만난 상대가 없습니다.")}
                 <h4 class="sr-sub">약했던 상대</h4>${oppHtml(d.worst_opps, "-")}
             </section>
-        </div>
         <section class="sr-card"><h3>예측 모델과 비교 <span class="sr-muted">경기 직전 데이터만으로 예측</span></h3>
             ${pr.games ? `<p>이 팀 ${pr.games}경기 중 승·무·패 적중 <b>${pr.hit_pct}%</b></p>
                 ${ups ? `<h4 class="sr-sub">가장 의외였던 결과</h4><ul class="sr-list">${ups}</ul>` : ""}`
               : `<p class="sr-muted">예측에 필요한 이전 기록이 없어 비교할 수 없습니다.</p>`}
-        </section>`;
+        </section></details>`;
     }
 
     // 스쿼드 시장가치 vs 성적 (2026-11-25, squad_value.js) — 현재 시즌만(시장가치·소속이 현재 기준)
@@ -220,20 +219,25 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
             .catch(() => { if (id === _req) sec.querySelector(".sv-slot").innerHTML = `<div class="rc-error" role="alert">스쿼드 가치를 불러오지 못했습니다.</div>`; });
     }
 
-    // 팀 시즌 리뷰 — 이 팀 스쿼드 가치 한 줄 (2026-11-25, 해외 팀 리포트와 같은 지표). 현재 시즌만.
-    function loadTeamSquadValue(id, league) {
+    // 팀 시즌 리뷰 맨 위 '다음 시즌 준비' (2026-12-08, season_prep.js) — 현재 시즌만(시장가치·소속·영입 추천이 현재 기준)
+    function loadPrep(id, review) {
         const body = document.getElementById("sr-body");
         const t = (_teams || []).find(x => x.id === _team);
-        if (!body || !t || !t.sofascore_id || (league !== "K1" && league !== "K2")) return;
-        fetch(`/api/squad-value?league=${league === "K1" ? "k1" : "k2"}`).then(r => r.json()).then(d => {
+        if (!body || !t || (review.league !== "K1" && review.league !== "K2")) return;
+        const sec = document.createElement("section");
+        sec.className = "sr-card sp-card";
+        sec.innerHTML = `<h3>🧭 다음 시즌 준비</h3><div class="sp-slot"><div class="rc-loading" role="status">진단 중…</div></div>`;
+        body.insertBefore(sec, body.querySelector(".sr-hero").nextSibling);
+        const lg = review.league === "K1" ? "k1" : "k2";
+        const get = (url) => fetch(url).then(r => (r.ok ? r.json() : null)).catch(() => null);   // 하나가 실패해도 나머지는 표시
+        Promise.all([
+            get(`/api/squad-value?league=${lg}`),
+            get(`/api/kleague-team-xg?league=${lg}&year=${encodeURIComponent(_year)}`),
+            get(`/api/team-recruit?team=${encodeURIComponent(_team)}`),
+        ]).then(([sv, xg, recruit]) => {
             if (id !== _req) return;
-            const h = window.ttSquadValue.teamHtml(d, t.sofascore_id);
-            if (!h) return;
-            const sec = document.createElement("section");
-            sec.className = "sr-card sv-card";
-            sec.innerHTML = `<h3>💰 스쿼드 시장가치 vs 성적</h3>${h}`;
-            body.appendChild(sec);
-        }).catch(() => {});
+            sec.querySelector(".sp-slot").innerHTML = window.ttSeasonPrep.html({ review, sv, xg, recruit, teamId: t.sofascore_id });
+        });
     }
 
     // K리그 팀 xG (2026-11-25, xg_insight.js — 해외 '팀 xG' 와 같은 표·예측력) — 리그 총평
@@ -296,8 +300,8 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
                 if (id !== _req) return;
                 body.innerHTML = ok ? bodyHtml(j)
                     : `<div class="rc-empty">${j.error === "no games" ? "이 시즌에는 이 팀의 K리그 경기 기록이 없습니다." : "시즌 리뷰를 만들 수 없습니다."}</div>`;
-                if (ok && String(_year) === ttSeason() && window.ttSquadValue) loadTeamSquadValue(id, j.league);
-                if (ok && window.ttXgInsight) loadTeamXg(id, j.league);
+                if (ok && String(_year) === ttSeason() && window.ttSeasonPrep) loadPrep(id, j);
+                else if (ok && window.ttXgInsight) loadTeamXg(id, j.league);
             })
             .catch(err => {
                 console.error("[시즌 리뷰 실패]", err);
@@ -323,6 +327,13 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
                 else { _mode = "team"; _team = tm.dataset.srTeam; }
                 el.innerHTML = controlsHtml();
                 load();
+                return;
+            }
+            if (e.target.closest("[data-sr-recruit]")) {   // 영입 추천 탭을 같은 팀으로 열기
+                const sel = document.getElementById("ta-team-select");
+                if (sel) sel.value = _team;
+                const tab = document.querySelector('.ws-team-mode[data-tmode="recruit"]');
+                if (tab) tab.click();
                 return;
             }
             const b = e.target.closest("[data-sr-player]");

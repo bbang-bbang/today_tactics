@@ -9262,3 +9262,23 @@ body.match-strip-collapsed .flow-section-head .flow-hint { display: none; }
 /* 고른 분류에 소식이 없는 팀 — 흐림 + 엠블럼 흑백 (숫자 0 과 함께 표시, 색만으로 구분 안 함) */
 .tf-tchip.tf-zero .tf-emb { filter: grayscale(1); }
 .tf-chip b { transition: color 0.15s ease-in-out; }
+
+/* 시즌 리뷰 '다음 시즌 준비' (2026-12-08, season_prep.js) */
+.sp-card { border-color: rgba(96, 165, 250, .45); }
+.sp-cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: 16px; font-size: 13px; line-height: 1.6; color: var(--text-primary); }
+@media (max-width: 800px) { .sp-cols { grid-template-columns: 1fr; } }
+.sp-list { list-style: none; margin: 0; padding: 0; }
+.sp-item { display: grid; grid-template-columns: 72px 1fr; gap: 8px; padding: 4px 0; }
+.sp-k { color: var(--text-muted); }
+.sp-good b { color: #4ade80; }
+.sp-bad b { color: #f87171; }
+.sp-warn b { color: #fde68a; }
+.sp-needs { margin: 0 0 8px; padding-left: 20px; }
+.sp-btn { background: transparent; color: #93c5fd; border: 1px solid rgba(147, 197, 253, .5); border-radius: 6px; padding: 5px 12px; font-size: 12px; cursor: pointer; transition: background .15s ease-in-out; }
+.sp-btn:hover { background: rgba(96, 165, 250, .15); }
+.sp-btn:active { background: rgba(96, 165, 250, .28); }
+.sp-btn:focus-visible, .sp-more > summary:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
+.sp-more { margin-bottom: 12px; }
+.sp-more > summary { cursor: pointer; font-size: 13px; color: var(--text-muted); padding: 6px 0; }
+.sp-more > summary:hover { color: var(--text-primary); }
+.sp-more > .sr-card { margin-top: 8px; }
