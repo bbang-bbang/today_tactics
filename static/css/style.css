@@ -9170,7 +9170,7 @@ body.match-strip-collapsed .flow-section-head .flow-hint { display: none; }
 .sv-table caption { caption-side: bottom; text-align: left; padding-top: 6px; }
 .sv-table th { color: var(--text-muted); font-weight: 600; padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.1); text-align: right; white-space: nowrap; }
 .sv-table td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,.06); color: var(--text-primary); }
-.sv-table th:nth-child(2), .sv-table td:nth-child(2) { text-align: left; }
+.sv-table th:nth-child(2), .sv-table td:nth-child(2) { text-align: left; word-break: keep-all; min-width: 56px; }
 .sv-table td.sv-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sv-table tbody tr:hover td { background: rgba(255,255,255,.03); }
 .sv-table td.sv-pos { color: #4ade80; }
@@ -9182,6 +9182,14 @@ body.match-strip-collapsed .flow-section-head .flow-hint { display: none; }
 .sv-notes summary:hover { color: var(--text-primary); }
 .sv-notes summary:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 .sv-card { margin-top: 12px; }
+.sv-table tr.sv-na td { color: var(--text-muted); }
+.sv-peers ol { list-style: none; margin: 8px 0 0; padding: 0; }
+.sv-peers li { display: grid; grid-template-columns: minmax(80px, 130px) 1fr minmax(120px, auto); gap: 8px; align-items: center; padding: 3px 0; color: var(--text-primary); }
+.sv-peers li.sv-me { font-weight: 700; }
+.sv-peers li.sv-me .sv-pl::before { content: "▶ "; }
+.sv-bar { height: 8px; background: rgba(255,255,255,.06); border-radius: 4px; overflow: hidden; }
+.sv-bar i { display: block; height: 100%; background: #60a5fa; }
+.sv-pv { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* ── 이적 소식 카드 (2026-12-05, transfer_news.js) — 분류는 글자 칩(색만으로 구분 안 함) ── */
 .rc-news:empty { display: none; }

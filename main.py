@@ -7752,12 +7752,8 @@ def _os_squad_inputs(conn, tids):
     return teams, prs
 
 
-@app.route("/api/squad-value")
-@cached_response(ttl=3600)
-def squad_value():
-    """스쿼드 시장가치 vs 성적 (2026-11-25) — K1·K2(?league=k1|k2) 와 해외 리그(?league=<code>) 공통.
-    시장가치 = Transfermarkt 추정치(기준일 2025-06 이후 값만), 선수 소속 = 우리 DB 현재 소속."""
-    code = (request.args.get("league") or "k1").strip().lower()
+def _squad_value_league(code):
+    """리그 하나의 스쿼드 가치 표 — code = k1|k2|해외 코드(검증된 값). 반환 (표, 선수 수, 연결 목록, 라벨)."""
     if code in ("k1", "k2"):
         tid = 410 if code == "k1" else 777
         year = _current_season()
@@ -7784,28 +7780,59 @@ def squad_value():
             conn.close()
         lc, label = "kleague", ("K리그1" if code == "k1" else "K리그2")
     else:
-        cfg, err = _validate_league(code)
-        if err:
-            return err
-        if code == "kleague":
-            return jsonify({"error": "use league=k1|k2"}), 400
+        cfg = LEAGUE_REGISTRY[code]
         with get_league_db(code) as conn:
             teams, prs = _os_squad_inputs(conn, [t["id"] for t in cfg["tournaments"]])
         lc, label = code, cfg["label"]
     vals = _tm_values([(lc, pid) for pid, _t in prs])
     linked = [(tid_, (vals[(lc, pid)] or {}).get("market_value")) for pid, tid_ in prs if (lc, pid) in vals]
     rows = _squad_value_table(teams, linked)
-    have = [r for r in rows if r["diff"] is not None]
+    return rows, len(prs), linked, label
+
+
+@cached_response(ttl=3600)
+def _squad_value_peers():
+    """리그 간 팀 평균 스쿼드 가치 — 추정 가능한 팀이 절반 이상인 리그만, 큰 순."""
+    out = []
+    for code in ["k1", "k2"] + [c for c in _VALID_LEAGUE_CODES if c != "kleague"]:
+        try:
+            rows, _n, _l, label = _squad_value_league(code)
+        except sqlite3.Error:
+            continue                                   # DB·순위표 없는 리그
+        ok = [r["value"] for r in rows if r["reliable"]]
+        if ok and len(ok) * 2 >= len(rows):
+            out.append({"league": code, "label": label, "avg_value": round(sum(ok) / len(ok)),
+                        "n_teams": len(ok), "n_all": len(rows)})
+    return jsonify(sorted(out, key=lambda x: -x["avg_value"]))
+
+
+@app.route("/api/squad-value")
+@cached_response(ttl=3600)
+def squad_value():
+    """스쿼드 시장가치 vs 성적 (2026-11-25) — K1·K2(?league=k1|k2) 와 해외 리그(?league=<code>) 공통.
+    시장가치 = Transfermarkt 추정치(기준일 2025-06 이후 값만), 선수 소속 = 우리 DB 현재 소속."""
+    code = (request.args.get("league") or "k1").strip().lower()
+    if code not in ("k1", "k2"):
+        _cfg, err = _validate_league(code)
+        if err:
+            return err
+        if code == "kleague":
+            return jsonify({"error": "use league=k1|k2"}), 400
+    rows, n_players, linked, label = _squad_value_league(code)
+    have = [r for r in rows if r["over_pts"] is not None]
+    pick = lambda r: r and {"name": r["name"], "over_pts": r["over_pts"], "rank": r["rank"], "exp_rank": r["exp_rank"]}
+    over = max((r for r in have if r["over_pts"] > 0), key=lambda r: r["over_pts"], default=None)
+    under = min((r for r in have if r["over_pts"] < 0), key=lambda r: r["over_pts"], default=None)
     return jsonify({
         "league": code, "label": label, "teams": rows,
-        "highlights": {"over": max(have, key=lambda r: r["diff"], default=None) and
-                       {"name": max(have, key=lambda r: r["diff"])["name"], "diff": max(have, key=lambda r: r["diff"])["diff"]},
-                       "under": min(have, key=lambda r: r["diff"], default=None) and
-                       {"name": min(have, key=lambda r: r["diff"])["name"], "diff": min(have, key=lambda r: r["diff"])["diff"]}},
-        "coverage": {"players": len(prs), "linked": len(linked), "valued": sum(1 for _t, v in linked if v)},
+        "highlights": {"over": pick(over), "under": pick(under)},
+        "fit_r": have[0]["fit_r"] if have else None,
+        "peers": _squad_value_peers().get_json(),
+        "coverage": {"players": n_players, "linked": len(linked), "valued": sum(1 for _t, v in linked if v)},
         "notes": [_TM_NOTE,
-                  "스쿼드 가치 = 우리 DB 현재 소속 선수 중 시장가치가 연결된 선수 합 — 연결 안 된 선수(특히 K리그2·하위 리그)는 빠져 실제보다 낮을 수 있음",
-                  "차이 = 가치 순위 − 실제 순위: + 는 몸값보다 성적이 좋음, − 는 몸값만큼 못 함"],
+                  "스쿼드 가치 = 우리 DB 현재 소속 선수 중 시장가치가 연결된 선수 합. 값 있는 선수가 15명 미만인 팀은 '추정 불가'로 두고 비교에서 뺌",
+                  "기대 승점 = 이 리그 안에서 경기당 승점과 스쿼드 가치(로그)의 직선 관계로 계산 — 기대 순위는 그 승점 속도면 실제 순위표의 몇 위인지",
+                  "팀 수가 적어(리그당 12~24팀) 참고용 — 상관계수가 낮은 리그는 몸값이 성적을 잘 설명하지 못함"],
     })
 
 
@@ -15641,7 +15668,7 @@ def league_team_report(code):
         svr = _squad_value_table(teams, linked)
         sv = next((r for r in svr if r["team_id"] == team_id and r["value"]), None)
         if sv:
-            sv = {**sv, "n_teams": sum(1 for r in svr if r["value"])}
+            sv = {**sv, "n_teams": sum(1 for r in svr if r["reliable"])}
     flow = _rank_flow(games, team_id)
     pace = _league_pace(games)          # 승점 페이스 기준선 (2026-12-05) — 1·2위 팀 누적 승점 · 리그 평균
     if pace:

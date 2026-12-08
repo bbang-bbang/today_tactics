@@ -26,7 +26,8 @@
    - (원래 요청) **팀 xG — '그래서 어떤 인사이트?'가 중요**
    - 제안: 표 위 자동 해석 카드 — 🔻 거품 경고(승점−xPts 상위 → 하락 후보) · 🔺 반등 후보(하위) · **xG/xGA 4분면 산점도**(강팀·공격형·수비형·약팀) · 결정력(득점−xG)·골키퍼(실점−xGA) · 최근 5경기 xG 차 vs 시즌 평균(폼) · xPts 기준 순위 vs 실제 순위.
    - 파일: `team_xg.py`(최근 폼 집계 추가), `static/js/xg_insight.js`(tableHtml 위 카드·SVG 산점도 — dataviz 스킬 참고), 해외 `/api/league/<code>/team-xg`·K리그 `/api/kleague-team-xg` 공통 `_team_xg_payload`.
-3. **스쿼드 가치 — 상대 비교라 애매**
+3. ✅ **(12/8 구현·로컬 확인, 미배포) 스쿼드 가치** — 기대 승점(경기당 승점 ~ log 가치 회귀)·기대 순위·평균 대비·1인당·리그 간 평균 가치 비교, 값 있는 선수 15명 미만 = '추정 불가'(K2 전 팀). `verify_squad_value.py`·JS 203 통과. 로컬에 transfermarkt.db 가 없어 qa_check 스쿼드 가치 항목은 배포 후 서버에서 확인 필요.
+   - (원래 요청) 상대 비교라 애매
    - 제안: **몸값 기대 순위**(리그 내 가치↔승점 회귀 → '이 몸값이면 보통 N위', 초과 성과 +X점) · 절대 기준 병기(리그 평균 대비 배율·1인당 가치) · 리그 간 팀 평균 가치 비교(K1·J1·EPL…) · 연결 비율 낮은 팀(K2 등) 회색 '추정 불가'.
    - 파일: `squad_value.py`, `static/js/squad_value.js`, `/api/squad-value`.
 4. ✅ **(12/4 완료) 해외 후보 — 전 포지션 추천 + 우선순위 + 정렬** — `/api/team-recruit` 포지션 모드 `needs` = 전 포지션(우선순위 순, `priority`·`is_weak`·`reason`, 후보도 전부 계산 · `all_groups` 동일). 화면: 'N순위' 배지 + 이유 한 줄, 보강(is_weak) 포지션만 펼침·나머지 접힘(백업·세대교체). 국내·해외 후보 표 열 제목 클릭 정렬(나이·출전·골도움·지표·종합·적합도/보정·**시장가치·계약** 열 신설, 빈 값은 항상 맨 뒤, `aria-sort`) — 순수 모듈 `static/js/recruit_sort.js`(`tests/js/recruit_sort.test.js`). 로컬 QA 202/206(실패 4 = 로컬에 transfermarkt.db·J1 DB 없음, 변경 전에도 동일) · Chromium·Firefox × 1280·375 확인.

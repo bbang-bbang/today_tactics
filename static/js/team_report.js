@@ -141,11 +141,12 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
     function svCard(s, current) {
         if (!current) return empty("스쿼드 가치는 현재 시즌에서만 보여 줍니다 (시장가치·소속이 현재 기준).");
         if (!s) return empty("시장가치 연결 선수 없음");
-        const cls = !s.diff ? "" : (s.diff > 0 ? " tr-pos" : " tr-neg");
-        const msg = s.diff > 0 ? "몸값보다 잘함" : s.diff < 0 ? "몸값만큼 못 함" : "몸값만큼";
-        return `<p class="tr-big"><b>${mv(s.value)}</b> <span class="tr-muted">가치 ${s.value_rank}/${s.n_teams}위</span></p>
-            <p>실제 ${s.rank}위 · 차이 <b class="${cls.trim()}">${s.diff > 0 ? "+" : ""}${s.diff}</b> <span class="tr-muted">(${msg})</span></p>
-            <p class="tr-muted">시장가치 있는 선수 ${s.n_valued}/${s.n_linked}명 합</p>`;
+        const src = `<p class="tr-muted">시장가치 있는 선수 ${s.n_valued}/${s.n_linked}명 합</p>`;
+        if (!s.reliable) return `<p class="tr-big"><b>${mv(s.value)}</b></p><p>몸값 대비 성적 추정 불가 <span class="tr-muted">(값 있는 선수 부족)</span></p>${src}`;
+        const cls = !s.over_pts ? "" : (s.over_pts > 0 ? "tr-pos" : "tr-neg");
+        const exp = s.exp_rank != null
+            ? `<p>몸값이면 보통 ${s.exp_rank}위 → 실제 ${s.rank}위 · 기대 대비 <b class="${cls}">${sgn(s.over_pts, 1)}점</b></p>` : "";
+        return `<p class="tr-big"><b>${mv(s.value)}</b> <span class="tr-muted">가치 ${s.value_rank}/${s.n_teams}위${s.vs_avg != null ? ` · 리그 평균의 ${s.vs_avg}배` : ""}</span></p>${exp}${src}`;
     }
 
     function playersHtml(d) {
@@ -221,7 +222,8 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             ["주 포메이션", fm(a.formations), fm(b.formations), null, null, null],
             ["3백 / 4백", fam(a.formations), fam(b.formations), null, null, null],
             ["스쿼드 가치", sa.value ? mv(sa.value) : null, sb.value ? mv(sb.value) : null, sa.value || null, sb.value || null, "high"],
-            ["가치 순위 → 실제", sa.value_rank ? `${sa.value_rank}위 → ${sa.rank}위` : null, sb.value_rank ? `${sb.value_rank}위 → ${sb.rank}위` : null, null, null, null],
+            ["몸값 기대 순위 → 실제", sa.exp_rank ? `${sa.exp_rank}위 → ${sa.rank}위` : null, sb.exp_rank ? `${sb.exp_rank}위 → ${sb.rank}위` : null, null, null, null],
+            ["몸값 기대 대비 승점", sa.over_pts != null ? sgn(sa.over_pts, 1) : null, sb.over_pts != null ? sgn(sb.over_pts, 1) : null, num(sa.over_pts), num(sb.over_pts), "high"],
             ["득점 1위", top(a), top(b), null, null, null],
         ];
         const body = rows.map(([lab, da, db, va, vb, dir]) => {
