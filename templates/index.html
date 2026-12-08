@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="/static/img/favicon.png">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-    <link rel="stylesheet" href="/static/css/style.css?v=170">
+    <link rel="stylesheet" href="/static/css/style.css?v=171">
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="/static/js/boot.js?v=1"></script>
 </head>
@@ -30,7 +30,7 @@
                 <span class="user-avatar user-avatar-fallback">{{ current_user.name[0] if current_user.name else '?' }}</span>
                 {% endif %}
                 <span class="user-name">{{ current_user.name }}</span>
-                <a class="user-logout" href="/auth/logout" title="로그아웃">로그아웃</a>
+                <form method="post" action="/auth/logout"><button type="submit" class="user-logout" title="로그아웃">로그아웃</button></form>
             </div>
             {% endif %}
         </header>
@@ -950,7 +950,8 @@
         </div>
     </div>
 
-    <script src="/static/js/app.js?v=22"></script>
+    <script src="/static/js/admin_write.js?v=1"></script>
+    <script src="/static/js/app.js?v=23"></script>
 
     <script src="/static/js/info.js?v=8"></script>
     <script src="/static/js/squad_value.js?v=4"></script>

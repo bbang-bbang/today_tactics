@@ -469,13 +469,38 @@ def login_required(view):
     return wrapped
 
 
+# 쓰기 API 관리자 비밀번호 (2026-12-09 보안 점검) — 환경변수 ADMIN_PASSWORD 또는 파일 .admin_password(gitignored, 재시작 불필요)
+ADMIN_PASSWORD_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".admin_password")
+_ADMIN_MIN_LEN = 8
+
+
+def _admin_password():
+    pw = os.environ.get("ADMIN_PASSWORD")
+    if not pw:
+        try:
+            with open(ADMIN_PASSWORD_FILE, encoding="utf-8-sig") as f:
+                pw = f.read().strip()
+        except OSError:
+            return None
+    return pw if len(pw) >= _ADMIN_MIN_LEN else None
+
+
 def login_required_api(view):
-    """API 라우트용 — 미인증 시 401 JSON.
-    LOGIN_REQUIRED=0(공개 모드)일 때는 쓰기도 열어줌. OAuth 설정 후 LOGIN_REQUIRED=1로 잠금."""
+    """쓰기 API 보호 — 조회는 공개. 허용: 로컬 직접 호출(nginx 경유 아님) · 로그인 사용자(LOGIN_REQUIRED=1) ·
+    X-Admin-Password 일치. 비밀번호가 설정 안 됐으면 외부 쓰기는 전부 거부(fail-closed)."""
     @wraps(view)
     def wrapped(*args, **kwargs):
-        if LOGIN_REQUIRED and not session.get("user"):
-            return jsonify({"error": "unauthorized"}), 401
+        remote = request.remote_addr or ""
+        local = (remote.startswith("127.") or remote == "::1") and not request.headers.get("X-Forwarded-For")
+        if local or (LOGIN_REQUIRED and session.get("user")):
+            return view(*args, **kwargs)
+        pw = _admin_password()
+        if not pw:
+            return jsonify({"error": "저장·삭제가 잠겨 있습니다(관리자 비밀번호 미설정)."}), 403
+        import hmac
+        given = request.headers.get("X-Admin-Password", "")
+        if not hmac.compare_digest(given.encode("utf-8"), pw.encode("utf-8")):
+            return jsonify({"error": "admin_required"}), 401
         return view(*args, **kwargs)
     return wrapped
 
@@ -597,7 +622,7 @@ def oauth_callback(provider):
     return redirect(nxt)
 
 
-@app.route("/auth/logout", methods=["GET", "POST"])
+@app.route("/auth/logout", methods=["POST"])
 def auth_logout():
     session.pop("user", None)
     session.pop("oauth_next", None)
@@ -4944,7 +4969,8 @@ def get_standings():
         with urllib.request.urlopen(req, timeout=8) as r:
             raw_data = json.loads(r.read().decode("utf-8"))
     except Exception as e:
-        return jsonify({"error": str(e)}), 502
+        app.logger.warning("외부 API 호출 실패: %s", e)
+        return jsonify({"error": "upstream unavailable"}), 502
 
     result = {}
     for league_key in ("league1", "league2"):
@@ -14689,7 +14715,7 @@ def cache_invalidate():
     """API 인메모리 캐시 강제 무효화 + 백그라운드 워밍업 재실행.
     update_data.py 종료 후 신규 매치 반영 위해 호출.
     허용 경로: ① 127.x 직접 호출 + X-Forwarded-For 없음(로컬 프로세스)
-              ② UPDATE_SECRET 인증 통과 (X-Update-Secret 헤더 또는 ?secret=)
+              ② UPDATE_SECRET 인증 통과 (X-Update-Secret 헤더만 — 주소에 넣으면 접속 기록에 남음)
     nginx 경유 요청은 X-Forwarded-For가 주입되므로 ①로 우회 불가 (P7).
     """
     from flask import request as _req
@@ -14700,8 +14726,8 @@ def cache_invalidate():
     if not is_local:
         import hmac
         secret = os.environ.get("UPDATE_SECRET")
-        token = _req.headers.get("X-Update-Secret") or _req.args.get("secret", "")
-        if not secret or not token or not hmac.compare_digest(token, secret):
+        token = _req.headers.get("X-Update-Secret", "")
+        if not secret or not token or not hmac.compare_digest(token.encode("utf-8"), secret.encode("utf-8")):
             return ("forbidden", 403)
 
     n = len(_API_CACHE)
@@ -14716,10 +14742,10 @@ def trigger_update():
     secret = os.environ.get("UPDATE_SECRET")
     if not secret:
         return jsonify({"ok": False, "msg": "서비스 비활성화 (관리자 설정 필요)"}), 503
-    token = request.headers.get("X-Update-Secret") or request.args.get("secret", "")
+    token = request.headers.get("X-Update-Secret", "")
     # 상수 시간 비교로 타이밍 공격 방지
     import hmac
-    if not hmac.compare_digest(token, secret):
+    if not hmac.compare_digest(token.encode("utf-8"), secret.encode("utf-8")):
         return jsonify({"ok": False, "msg": "인증 실패"}), 403
     if _UPDATE_STATUS["running"]:
         return jsonify({"ok": False, "msg": "이미 실행 중입니다"})

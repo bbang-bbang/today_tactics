@@ -79,6 +79,9 @@ server {
         expires 7d;
         add_header Cache-Control "public, immutable";
         add_header X-Content-Type-Options "nosniff" always;
+        # location 에 add_header 가 있으면 server 블록 헤더가 상속되지 않음 — 필요한 것 다시 선언
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header Referrer-Policy "strict-origin-when-cross-origin" always;
     }
 
     # 트리거 엔드포인트 — 강한 rate limit

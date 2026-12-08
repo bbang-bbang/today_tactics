@@ -51,8 +51,8 @@
             font-size: 13px;
             color: #7a8ba8;
         }
-        .lp-user a { color: #7a8ba8; text-decoration: none; font-size: 12px; }
-        .lp-user a:hover { color: #93c5fd; }
+        .lp-user button { color: #7a8ba8; background: none; border: 0; padding: 0; cursor: pointer; font-size: 12px; }
+        .lp-user button:hover, .lp-user button:focus-visible { color: #93c5fd; }
         .lp-avatar {
             width: 28px; height: 28px; border-radius: 50%;
             object-fit: cover; border: 1px solid #1e3a5f;
@@ -329,7 +329,7 @@
         <img class="lp-avatar" src="{{ current_user.picture }}" alt="" referrerpolicy="no-referrer">
         {% endif %}
         <span>{{ current_user.name }}</span>
-        <a href="/auth/logout">로그아웃</a>
+        <form method="post" action="/auth/logout"><button type="submit">로그아웃</button></form>
     </div>
     {% endif %}
 </header>

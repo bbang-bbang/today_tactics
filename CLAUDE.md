@@ -408,7 +408,8 @@ python crawlers/fetch_weather.py
 | `FLASK_SECRET_KEY` | (랜덤) | 세션 서명 키 — 운영에서는 반드시 고정값 설정 |
 | `LOGIN_REQUIRED` | `0` | `1`이면 전체 사이트 로그인 강제 |
 | `GOOGLE_/KAKAO_/NAVER_CLIENT_ID·SECRET` | 없음 | OAuth 앱 자격증명 |
-| `UPDATE_SECRET` | 없음 | `/api/update` 인증(헤더 `X-Update-Secret` 또는 `?secret=`). 미설정 시 엔드포인트 비활성 |
+| `UPDATE_SECRET` | 없음 | `/api/update` 인증(헤더 `X-Update-Secret`만). 미설정 시 엔드포인트 비활성 |
+| `ADMIN_PASSWORD` | 없음 | 쓰기 API(전술·스쿼드·선수 상태) 비밀번호. 파일 `.admin_password`로도 가능(8자 이상). 미설정 시 외부 쓰기 거부, 로컬 직접 호출은 허용 |
 | `DISABLE_SCHEDULER` | 없음 | `1`이면 내장 스케줄러 OFF |
 | `FLASK_DEV` / `FLASK_DEBUG` | 없음 | 개발 모드 토글 |
 

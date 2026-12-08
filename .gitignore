@@ -38,6 +38,7 @@ Thumbs.db
 ci_deploy_key
 ci_deploy_key.pub
 .update_secret_local.txt
+.admin_password
 
 # 로컬 임시 로그/결과
 flask_test.log

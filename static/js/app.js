@@ -1529,7 +1529,7 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
     // 쓰기 API 실패(400 입력 거부·403·429 상한 등) 시 서버 사유를 토스트로 — true면 실패 처리 완료
     async function writeFailed(res, action) {
         if (res.ok) return false;
-        if (res.status === 401) { showToast(`${action}하려면 로그인이 필요합니다.`); return true; }
+        if (res.status === 401) { showToast(`${action}하려면 관리자 비밀번호가 필요합니다.`); return true; }
         let why = "";
         try { why = (await res.json()).error || ""; } catch (e) { /* 본문 없음 */ }
         if (why.includes("'<'")) why = "이름에 < > 기호는 쓸 수 없습니다.";
@@ -1651,14 +1651,15 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
 
         if (next === "available") {
             fetch(`/api/player-status/${pid}`, { method: "DELETE" })
-                .then(() => { delete _statusCache[pid]; renderBench(); showToast(`${player.name}: 정상 복귀`); })
+                .then(async res => { if (await writeFailed(res, "상태 변경")) return; delete _statusCache[pid]; renderBench(); showToast(`${player.name}: 정상 복귀`); })
                 .catch(err => { console.warn("상태 삭제 실패:", err?.message); showToast("상태 변경 실패 — 네트워크 오류"); });
         } else {
             fetch("/api/player-status", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ playerId: pid, teamId, name: player.name, status: next })
-            }).then(() => {
+            }).then(async res => {
+                if (await writeFailed(res, "상태 변경")) return;
                 _statusCache[pid] = { playerId: pid, teamId, name: player.name, status: next };
                 renderBench();
                 showToast(`${player.name}: ${STATUS_LABELS[next]}`);

@@ -9282,3 +9282,17 @@ body.match-strip-collapsed .flow-section-head .flow-hint { display: none; }
 .sp-more > summary { cursor: pointer; font-size: 13px; color: var(--text-muted); padding: 6px 0; }
 .sp-more > summary:hover { color: var(--text-primary); }
 .sp-more > .sr-card { margin-top: 8px; }
+
+/* 관리자 비밀번호 창 (2026-12-09, admin_write.js) · 로그아웃은 POST 버튼 */
+button.user-logout { background: transparent; cursor: pointer; font-family: inherit; }
+.aw-dialog { margin: auto; width: min(320px, 90vw); padding: 18px; border: 1px solid #1f2a44; border-radius: 10px; background: #111a2e; color: #e5e7eb; font-size: 13px; line-height: 1.5; }
+.aw-dialog::backdrop { background: rgba(0, 0, 0, .6); }
+.aw-dialog label { font-weight: 700; font-size: 14px; }
+.aw-msg { margin: 4px 0 10px; color: #cbd5e1; font-size: 12px; }
+.aw-dialog input { width: 100%; box-sizing: border-box; padding: 8px; border-radius: 6px; border: 1px solid #334155; background: #0b1220; color: #fff; }
+.aw-btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; }
+.aw-btns button { padding: 6px 14px; border-radius: 6px; border: 1px solid #334155; background: transparent; color: #e5e7eb; cursor: pointer; transition: background .15s ease-in-out; }
+.aw-btns button[type="submit"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+.aw-btns button:hover { filter: brightness(1.2); }
+.aw-btns button:active { filter: brightness(.9); }
+.aw-dialog input:focus-visible, .aw-btns button:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
