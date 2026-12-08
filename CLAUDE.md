@@ -88,9 +88,7 @@ today_tactics/
     sync_results_to_events.py        #   results JSON → events 테이블 동기화
     ARCHIVED.md                      #   정리된 1회성 스크립트 14개 목록 + git 복원 방법
   analysis/                          # 분석/검증 스크립트 (읽기 전용)
-    auto_check_all.py                #   전체 자동 검증 러너
-    audit_api_responses.py           #   API 응답 감사
-    verify_*.py                      #   broadcast view, lineup, mapping 등 검증
+    verify_*.py                      #   순수 함수·API 검증 (verify_*·audit_*) · 정리 목록 ARCHIVED.md
     output/                          #   분석 결과 PNG
   deploy/                            # 운영 배포 스크립트 (가비아 g2 Rocky 9)
     deploy.sh / setup.sh / backup.sh

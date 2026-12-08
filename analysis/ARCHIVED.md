@@ -25,3 +25,18 @@
 
 `output/` 의 초기 탐색 PNG 14개(`analysis_*`·`deep_*`, 위 `analysis_by_year.py`·`analysis_deep.py` 산출물)도 함께 정리 — 복원은 `git show 5b45060:analysis/output/<파일>`.
 남김: `predict_tuning_sweep.py` — 예측 K1 2024 기준선 미달(보류) 재검토 때 첫 도구.
+
+## 2026-12-09 정리
+
+6월 라인업·포메이션 전환 때 쓴 진단 스크립트.
+
+| 파일 | 커밋 | 마지막 수정 | 용도 |
+|------|------|-------------|------|
+| `audit_api_responses.py` | 1a00ed9 | 2026-06-01 | /api/match-lineup 슬롯 정합 1회 검증 |
+| `auto_audit_kleague.py` | 1a00ed9 | 2026-06-01 | K리그 라인업 알고리즘 결과 전수 진단 |
+| `auto_check_all.py` | 1a00ed9 | 2026-06-01 | 라인업 알고리즘 적용률·의심 케이스 점검 |
+| `scan_suspicious_formations.py` | 1a00ed9 | 2026-06-01 | 의심 포메이션 검출 |
+| `verify_broadcast_view.py` | 69cfd2d | 2026-05-12 | 중계 화면 좌우반전 1회 검증(164경기) |
+| `verify_kleague_integration.py` | 1a00ed9 | 2026-06-01 | K리그 라인업 통합 로직 1회 검증 |
+
+완료된 구현 계획 `docs/superpowers/plans/` 9개와 `output/heatmap_flip_fix.png` 도 정리 — 복원: `git show c3695e4:<경로>` (설계 문서 `specs/` 는 남김).
