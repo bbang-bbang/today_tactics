@@ -150,7 +150,7 @@
             if (cmp) cmp.classList.add("hidden");
             const sel = $("ta-team-select");
             lazyLoadSeq(["recruit_shortlist", "recruit_sort", "transfer_news", "recruit"]).then(() => {
-                if (_current === "team" && _teamMode === "recruit" && window.ttRecruit) window.ttRecruit.show(sel && sel.value);
+                if (_current === "team" && _teamMode === "recruit" && window.ttRecruit) { window.ttRecruit.show(window.ttRecruitWant || (sel && sel.value)); window.ttRecruitWant = null; }
             }).catch(lazyFail);
         } else if (mode === "insights") {
             // 심화 인사이트(팀·경기 단위 차트): 모듈·차트 번들 로드 후 표시 시점에 그린다 (탭 이탈 시 늦은 완료는 무시)

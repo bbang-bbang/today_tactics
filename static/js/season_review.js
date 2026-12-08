@@ -330,8 +330,7 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
                 return;
             }
             if (e.target.closest("[data-sr-recruit]")) {   // 영입 추천 탭을 같은 팀으로 열기
-                const sel = document.getElementById("ta-team-select");
-                if (sel) sel.value = _team;
+                window.ttRecruitWant = _team;   // 팀 분석 목록이 아직 비어 있어도 이 팀으로
                 const tab = document.querySelector('.ws-team-mode[data-tmode="recruit"]');
                 if (tab) tab.click();
                 return;
