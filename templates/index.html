@@ -36,25 +36,25 @@
         </header>
         <!-- 작업공간 탭 (전술판 / 경기예측 / 팀 / 선수) — 항상 최상단(헤더 바로 아래, sticky). 선택한 매치가 전 탭 공통 맥락 -->
         <nav id="workspace-tabs" role="tablist" aria-label="작업공간">
-            <button class="ws-tab active" data-ws="tactics" role="tab" aria-selected="true" tabindex="0">
+            <button class="ws-tab active" data-ws="tactics" aria-label="전술판" title="전술판" role="tab" aria-selected="true" tabindex="0">
                 <span class="ws-tab-icon" aria-hidden="true">🎯</span><span class="ws-tab-label">전술판</span>
             </button>
-            <button class="ws-tab" data-ws="predict" role="tab" aria-selected="false" tabindex="-1">
+            <button class="ws-tab" data-ws="predict" aria-label="경기예측" title="경기예측" role="tab" aria-selected="false" tabindex="-1">
                 <span class="ws-tab-icon" aria-hidden="true">📊</span><span class="ws-tab-label">경기예측</span>
             </button>
-            <button class="ws-tab" data-ws="team" role="tab" aria-selected="false" tabindex="-1">
+            <button class="ws-tab" data-ws="team" aria-label="팀" title="팀" role="tab" aria-selected="false" tabindex="-1">
                 <span class="ws-tab-icon" aria-hidden="true">🛡️</span><span class="ws-tab-label">팀</span>
             </button>
-            <button class="ws-tab" data-ws="player" role="tab" aria-selected="false" tabindex="-1">
+            <button class="ws-tab" data-ws="player" aria-label="선수" title="선수" role="tab" aria-selected="false" tabindex="-1">
                 <span class="ws-tab-icon" aria-hidden="true">👤</span><span class="ws-tab-label">선수</span>
             </button>
-            <button class="ws-tab" data-ws="heatmap" role="tab" aria-selected="false" tabindex="-1">
+            <button class="ws-tab" data-ws="heatmap" aria-label="히트맵" title="히트맵" role="tab" aria-selected="false" tabindex="-1">
                 <span class="ws-tab-icon" aria-hidden="true">🔥</span><span class="ws-tab-label">히트맵</span>
             </button>
-            <button class="ws-tab" data-ws="global" role="tab" aria-selected="false" tabindex="-1">
+            <button class="ws-tab" data-ws="global" aria-label="해외리그" title="해외리그" role="tab" aria-selected="false" tabindex="-1">
                 <span class="ws-tab-icon" aria-hidden="true">🌍</span><span class="ws-tab-label">해외리그</span>
             </button>
-            <button class="ws-tab" data-ws="news" role="tab" aria-selected="false" tabindex="-1">
+            <button class="ws-tab" data-ws="news" aria-label="이적시장" title="이적시장" role="tab" aria-selected="false" tabindex="-1">
                 <span class="ws-tab-icon" aria-hidden="true">📰</span><span class="ws-tab-label">이적시장</span>
             </button>
         </nav>
@@ -953,8 +953,8 @@
     <script src="/static/js/app.js?v=22"></script>
 
     <script src="/static/js/info.js?v=8"></script>
-    <script src="/static/js/squad_value.js?v=3"></script>
-    <script src="/static/js/team_report.js?v=7"></script>
+    <script src="/static/js/squad_value.js?v=4"></script>
+    <script src="/static/js/team_report.js?v=8"></script>
     <script src="/static/js/xg_insight.js?v=5"></script>
     <script src="/static/js/global_league.js?v=16"></script>
     <script src="/static/js/banner_stats.js?v=3"></script>
@@ -1057,7 +1057,7 @@
             "transfer_news": "/static/js/transfer_news.js?v=3",
             "transfer_feed": "/static/js/transfer_feed.js?v=3",
         "recruit": "/static/js/recruit.js?v=22",
-        "squad_value": "/static/js/squad_value.js?v=3",
+        "squad_value": "/static/js/squad_value.js?v=4",
         "season_review": "/static/js/season_review.js?v=8",
         "season_prep": "/static/js/season_prep.js?v=1"
     }</script>

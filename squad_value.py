@@ -2,6 +2,7 @@
 
 시장가치 = Transfermarkt 추정치(transfermarkt.db, 기준일 2025-06 이후 값만 — main._tm_values).
 값 있는 선수가 MIN_VALUED 명 미만인 팀은 '추정 불가' — 순위·차이·기대 성적에서 제외.
+그런 팀이 절반을 넘는 리그는 전 팀을 '추정 불가'로 둔다.
 가치 순위·실제 순위는 추정 가능한 팀끼리, 차이 = 가치 순위 − 실제 순위 (+ 면 몸값보다 성적이 좋음).
 기대 승점(2026-12-08) = 리그 안에서 경기당 승점 ~ log(스쿼드 가치) 직선 회귀 × 치른 경기 수.
 기대 순위 = 그 경기당 승점이면 실제 순위표의 몇 위인가.
@@ -42,6 +43,10 @@ def squad_value_table(teams, players, min_valued=MIN_VALUED):
                      "reliable": a[2] >= min_valued})
     rows.sort(key=lambda r: (r.get("rank") is None, r.get("rank") or 0))
     ok = [r for r in rows if r["reliable"]]
+    if len(ok) * 2 < len(rows):             # 일부 팀만으로 만든 비교는 리그 전체를 대표하지 못함
+        for r in rows:
+            r["reliable"] = False
+        ok = []
     vr = {r["team_id"]: i + 1 for i, r in enumerate(sorted(ok, key=lambda r: -r["value"]))}
     ar = {r["team_id"]: i + 1 for i, r in enumerate(r for r in ok if r.get("rank"))}
     avg = sum(r["value"] for r in ok) / len(ok) if ok else None

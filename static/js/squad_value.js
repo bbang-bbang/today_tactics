@@ -26,11 +26,10 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             return `<p class="sv-empty">이 리그는 시장가치가 연결된 선수가 없어 스쿼드 가치를 계산할 수 없습니다.</p>`;
         }
         const h = d.highlights || {}, cov = d.coverage || {};
-        const nOk = rows.filter(r => r.reliable).length;
         const say = (t) => `<b>${ttEsc(t.name)}</b> (몸값이면 보통 ${t.exp_rank}위 → 실제 ${t.rank}위, ${pts(t.over_pts)})`;
         const lead = `<p class="sv-lead">`
             + [h.over ? `몸값보다 가장 잘하는 팀 ${say(h.over)}` : "", h.under ? `몸값만큼 못 하는 팀 ${say(h.under)}` : ""].filter(Boolean).join(" · ")
-            + (!h.over && !h.under ? `시장가치를 믿을 만한 팀이 ${nOk}팀뿐이라 몸값 대비 성적은 비교하지 않습니다.` : "")
+            + (!h.over && !h.under ? `시장가치 자료가 충분한 팀이 절반에 못 미쳐 몸값 대비 성적은 비교하지 않습니다.` : "")
             + ` <span class="sv-muted">— 선수 ${cov.players || 0}명 중 시장가치 ${cov.valued || 0}명 기준`
             + (d.fit_r != null ? ` · 몸값–성적 상관 r=${d.fit_r}${Math.abs(d.fit_r) < 0.4 ? "(약함)" : ""}` : "") + `</span></p>`;
         const body = rows.map(r => {

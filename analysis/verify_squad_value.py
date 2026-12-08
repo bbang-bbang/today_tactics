@@ -32,10 +32,10 @@ check("가치 순위(높은 순)", (rows[3]["value_rank"], rows[2]["value_rank"]
 check("차이 = 가치 순위 − 실제 순위 (+면 몸값보다 잘함)", (rows[1]["diff"], rows[2]["diff"], rows[3]["diff"]), (2, 0, -2))
 check("승점당 시장가치(€M)", rows[2]["value_per_pt_m"], 0.6)            # 1500만/25점
 check("정렬 = 실제 순위", [r["team_id"] for r in squad_value_table(teams, players, min_valued=1)], [1, 2, 3])
-empty = squad_value_table(teams, [(1, 5_000_000)], min_valued=1)
+empty = squad_value_table(teams, [(1, 5_000_000), (3, 1_000_000)], min_valued=1)
 check("값 없는 팀 → value None·가치 순위 None", ({r["team_id"]: r["value"] for r in empty}[2], {r["team_id"]: r["value_rank"] for r in empty}[2]), (None, None))
 check("값 있는 팀만 가치 순위", {r["team_id"]: r["value_rank"] for r in empty}[1], 1)
-check("값 없는 팀은 차이 None", {r["team_id"]: r["diff"] for r in empty}[3], None)
+check("값 없는 팀은 차이 None", {r["team_id"]: r["diff"] for r in empty}[2], None)
 # ── 몸값 기대 성적 · 절대 기준 · 추정 불가 (2026-12-08) ──
 T = [{"team_id": i, "name": str(i), "rank": r, "pts": p, "played": 10}
      for i, r, p in ((1, 1, 25), (2, 3, 19), (3, 4, 16), (4, 5, 13), (5, 6, 10), (6, 2, 22), (7, 7, 5))]
@@ -52,5 +52,10 @@ check("같은 몸값 → 같은 기대 순위", R[5]["exp_rank"], R[6]["exp_rank
 check("비싼 팀이 기대 순위 높음", R[1]["exp_rank"] < R[5]["exp_rank"], True)
 check("차이는 추정 가능한 팀끼리", R[6]["diff"], 3)   # 가치 5위(동률 앞), 실제 2위
 check("6팀 미만 → 기대 성적 없음", [r["exp_pts"] for r in squad_value_table(T[:3], P, min_valued=2)], [None, None, None])
+# 충분한 팀이 절반 미만이면 일부만으로 비교하지 않음 (챔피언십 8/24 사례)
+T14 = T[:6] + [{"team_id": 100 + i, "name": "x", "rank": 8 + i, "pts": 3, "played": 10} for i in range(8)]
+half = squad_value_table(T14, P, min_valued=2)
+check("절반 미만 → 전 팀 비교 안 함", {(r["reliable"], r["value_rank"], r["exp_rank"], r["diff"], r["vs_avg"]) for r in half}, {(False, None, None, None, None)})
+check("가치 합은 그대로", half[0]["value"], 32_000_000)
 print(f"\n{'OK' if not fails else 'FAIL'} — 실패 {fails}건")
 sys.exit(1 if fails else 0)
