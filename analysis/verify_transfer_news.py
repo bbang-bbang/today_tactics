@@ -150,5 +150,9 @@ check("제11대 사령탑 선임 = 오피셜", classify("전북현대, 파울루
 check("감독으로 ○○ 선임 = 오피셜", classify("전북현대, 제11대 감독으로 파울루 벤투 선임"), "official")
 check("선임 작업 중 = 오피셜 아님", classify("경남FC, 후임 감독 선임 작업 돌입"), "etc")
 check("선임설 = 루머", classify("울산, 모리야스 감독 선임설 솔솔"), "rumor")
+# 12/20: '서울E'(이랜드 약칭)가 FC서울로 붙던 문제
+check("서울E = 이랜드(FC서울 아님)", teams_in("[단독]승격 실패한 서울E, '광양 예수' 발디비아 영입", searched="fcseoul"), ["seouland"])
+check("서울E 언급은 상대 팀 기사에서 FC서울이 아님", teams_in("[오피셜] \"서울E 잡고 승격한 순간 잊지 못해\"...대구, 홍재석 완전 영입!", searched="fcseoul"), ["seouland"])
+check("서울 단독은 여전히 FC서울", teams_in("'서울 우승' 김기동 감독, 길어지는 재계약 협상", searched="fcseoul"), ["fcseoul"])
 print(f"\n{'OK' if not fails else 'FAIL'} — 실패 {fails}건")
 sys.exit(1 if fails else 0)

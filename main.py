@@ -11144,6 +11144,9 @@ def _fetch_all_games_db(league_id, year):
         _size = sorted(_cnt.values())[len(_cnt) // 2]       # 중앙값 = 정규 라운드 경기 수
         _last_full = max((r for r, n in _cnt.items() if n >= _size), default=0)
         _po_rounds = {r for r, n in _cnt.items() if r > _last_full and n * 2 < _size}
+        # 안전장치: PO 외에 아직 안 끝난 경기가 남아 있으면(시즌 중) 판정하지 않음 — 덜 만들어진 다음 라운드를 PO 로 오인하지 않도록
+        if _po_rounds and any(g["endYn"] != "Y" and g["roundId"] not in _po_rounds for g in games):
+            _po_rounds = set()
         if _po_rounds:
             games = [g for g in games if g["roundId"] not in _po_rounds]
     return games

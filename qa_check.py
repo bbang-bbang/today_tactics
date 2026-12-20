@@ -413,6 +413,7 @@ import reclassify_playoffs as _rp  # noqa: E402
 import io, contextlib  # noqa: E402
 with contextlib.redirect_stdout(io.StringIO()):
     _po_left = _rp.find_playoffs(conn)
+    _po_left_k2 = _rp.find_k2_playoffs(conn)
 
 # ── 공식 선수 경기 기록(kleague_player_match, update_data STEP 27) — 테이블이 있을 때만 ──
 if cur.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kleague_player_match'").fetchone():
@@ -435,6 +436,7 @@ if cur.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kleague
     _kpm_teams = cur.execute("""SELECT MIN(c) FROM (SELECT COUNT(*) c FROM kleague_player_match GROUP BY event_id, is_home)""").fetchone()[0]
     qa('공식 선수 기록 팀당 11명↑', lambda: assert_(_kpm_teams is None or _kpm_teams >= 11, f'최소 {_kpm_teams}명'))
 qa('K1(410)에 PO 경기 잔류 0',lambda: assert_(not _po_left, f'{len(_po_left)}건 — reclassify_playoffs.py --apply 필요'))
+qa('K2(777)에 준PO·PO 경기 잔류 0',lambda: assert_(not _po_left_k2, f'{len(_po_left_k2)}건 — reclassify_playoffs.py --apply 필요'))
 
 # ── K리그 공식 API 복구 데이터(2026-08-03 이후) 정합성 ──
 cur.execute("""SELECT COUNT(*) FROM events e WHERE e.tournament_id IN (410,777) AND e.home_score IS NOT NULL
