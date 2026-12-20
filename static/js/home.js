@@ -51,7 +51,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
 
     // ── 화면 ─────────────────────────────────────────────────────────
     const $ = (id) => root.document.getElementById(id);
-    let _teams = null, _team = null, _req = 0, _picking = false;
+    let _teams = null, _team = null, _req = 0, _picking = false, _shared = false;
     const getJson = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const stored = () => { try { return root.localStorage.getItem(KEY) || ""; } catch (e) { return ""; } };
     const store = (v) => { try { root.localStorage.setItem(KEY, v); } catch (e) { /* noop */ } };
@@ -132,8 +132,10 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         const id = ++_req, lg = team.league === "K1" ? "k1" : "k2";
         el.style.setProperty("--hm-accent", team.primary || "#3b82f6");
         el.innerHTML = `<div class="hm-wrap">
-            <header class="hm-head"><div class="hm-id">${emblem(team)}<div><h2>${ttEsc(team.name)}</h2><p class="hm-muted">${team.league === "K1" ? "K리그1" : "K리그2"} · 내 팀</p></div></div>
-              <button type="button" class="hm-change" data-hm-change>팀 바꾸기</button></header>
+            <header class="hm-head"><div class="hm-id">${emblem(team)}<div><h2>${ttEsc(team.name)}</h2><p class="hm-muted">${team.league === "K1" ? "K리그1" : "K리그2"} · ${_shared ? "공유받은 팀" : "내 팀"}</p></div></div>
+              <div class="hm-acts">${_shared ? `<button type="button" class="hm-change hm-set" data-hm-save>내 팀으로 설정</button>` : ""}
+              <button type="button" class="hm-change" data-hm-share>공유</button>
+              <button type="button" class="hm-change" data-hm-change>팀 바꾸기</button></div></header>
             <div class="hm-cards" id="hm-cards">${skel(4)}</div></div>`;
         Promise.all([
             getJson(`/api/season-review?team=${encodeURIComponent(team.id)}`),
@@ -164,12 +166,27 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         if (b) b.click();
     }
 
+    function toast(m) { if (root.showToast) root.showToast(m); }
+    /** 팀별 공유 링크 — 모바일은 시스템 공유창, 아니면 클립보드 복사 */
+    function share() {
+        const team = _teams && _teams.find((t) => t.id === _team);
+        if (!team) return;
+        const url = `${root.location.origin}/?team=${encodeURIComponent(team.id)}`;
+        const data = { title: `${team.name} — Today Tactics`, text: `${team.name} 다음 경기 예측 · 시즌 결산 · 이적 소식`, url };
+        if (root.navigator.share) { root.navigator.share(data).catch(() => {}); return; }
+        const done = () => toast("링크를 복사했어요");
+        if (root.navigator.clipboard && root.navigator.clipboard.writeText) root.navigator.clipboard.writeText(url).then(done, () => toast(url));
+        else toast(url);
+    }
+
     function bind(el) {
         if (el._hmBound) return;
         el._hmBound = true;
         el.addEventListener("click", (e) => {
             const pick = e.target.closest("[data-hm-team]");
-            if (pick) { _team = pick.dataset.hmTeam; _picking = false; store(_team); load(); return; }
+            if (pick) { _team = pick.dataset.hmTeam; _picking = false; _shared = false; store(_team); load(); return; }
+            if (e.target.closest("[data-hm-save]")) { _shared = false; store(_team); load(); return; }
+            if (e.target.closest("[data-hm-share]")) { share(); return; }
             if (e.target.closest("[data-hm-change]")) { _picking = true; load(); return; }
             const g = e.target.closest("[data-hm-go]");
             if (g) go(g.dataset.hmGo);
@@ -188,6 +205,12 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
                 _teams = t.filter((x) => x.league === "K1" || x.league === "K2");
                 const s = stored();
                 _team = _teams.some((x) => x.id === s) ? s : null;
+                // 공유 링크(?team=slug): 그 팀을 보여 준다. 저장된 내 팀이 없으면 그대로 내 팀으로, 있으면 '공유받은 팀'(덮어쓰지 않음)
+                let q = ""; try { q = new URLSearchParams(root.location.search).get("team") || ""; } catch (e) { /* noop */ }
+                if (q && _teams.some((x) => x.id === q)) {
+                    if (!_team) { _team = q; store(q); }
+                    else if (_team !== q) { _team = q; _shared = true; }
+                }
                 load();
             });
         },

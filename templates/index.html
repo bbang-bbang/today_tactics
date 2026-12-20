@@ -4,14 +4,23 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Today Tactics - 축구 전술판</title>
+    {% if og_team %}
+    <meta name="description" content="{{ og_team.name }} — 다음 경기 승부 예측, 시즌 결산, 영입 추천, 이적 소식.">
+    <link rel="canonical" href="https://suwon.today-tactics.co.kr/?team={{ og_team.id }}">
+    <meta property="og:title" content="{{ og_team.name }} — Today Tactics">
+    <meta property="og:description" content="{{ og_team.name }} 다음 경기 승부 예측 · 시즌 결산 · 영입 추천 · 이적 소식">
+    <meta property="og:url" content="https://suwon.today-tactics.co.kr/?team={{ og_team.id }}">
+    <meta property="og:image" content="https://suwon.today-tactics.co.kr/static/img/og/{{ og_team.id }}.png">
+    {% else %}
     <meta name="description" content="K리그 팬을 위한 전술 분석 — 내 팀 다음 경기 승부 예측, 시즌 결산, 영입 추천, 이적 소식을 한곳에서.">
     <link rel="canonical" href="https://suwon.today-tactics.co.kr/">
-    <meta property="og:type" content="website">
-    <meta property="og:site_name" content="Today Tactics">
     <meta property="og:title" content="Today Tactics — K리그 전술 분석">
     <meta property="og:description" content="내 팀 다음 경기 승부 예측 · 시즌 결산 · 영입 추천 · 이적 소식">
     <meta property="og:url" content="https://suwon.today-tactics.co.kr/">
     <meta property="og:image" content="https://suwon.today-tactics.co.kr/static/img/og.png">
+    {% endif %}
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Today Tactics">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:locale" content="ko_KR">
@@ -22,7 +31,7 @@
     <link rel="apple-touch-icon" href="/static/img/favicon.png">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-    <link rel="stylesheet" href="/static/css/style.css?v=177">
+    <link rel="stylesheet" href="/static/css/style.css?v=178">
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="/static/js/boot.js?v=1"></script>
 </head>
@@ -1080,7 +1089,7 @@
     }</script>
 
     <!-- 작업공간 탭 컨트롤러 — 반드시 모든 모듈 스크립트 뒤에 로드 -->
-    <script src="/static/js/home.js?v=2"></script>
+    <script src="/static/js/home.js?v=3"></script>
     <script src="/static/js/workspace.js?v=28"></script>
 
     <!-- 온보딩 오버레이 -->

@@ -962,8 +962,11 @@ for name in POSITION_LABELS:
 
 @app.route("/")
 def index():
+    # 공유 링크 `/?team=suwon` — 허용 목록(TEAMS id)에 있을 때만 팀별 미리보기 메타를 렌더(임의 입력 반영 금지)
+    _tid = request.args.get("team", "")
+    og_team = next((t for t in TEAMS if t["id"] == _tid and t["league"] in ("K1", "K2")), None)
     resp = app.make_response(render_template("index.html", current_user=session.get("user"),
-                                             season=_current_season()))
+                                             season=_current_season(), og_team=og_team))
     # index.html은 cache-bust 위해 항상 새로 받게 — query(?v=N)는 정적 파일에서 immutable 캐시
     resp.headers["Cache-Control"] = "no-cache, no-store, must-revalidate"
     return resp

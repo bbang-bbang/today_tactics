@@ -9249,8 +9249,12 @@ button.user-logout { background: transparent; cursor: pointer; font-family: inhe
 .hm-pick:focus-visible, .hm-change:focus-visible, .hm-btn:focus-visible, .hm-link:focus-visible, .hm-news a:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
 .hm-emblem { width: 40px; height: 40px; object-fit: contain; flex: none; }
 .hm-emblem-none { display: inline-block; border-radius: 50%; background: rgba(255, 255, 255, 0.08); }
-.hm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; margin-bottom: 12px;
+.hm-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; margin-bottom: 12px;
     background: rgba(15, 25, 45, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-left: 4px solid var(--hm-accent); border-radius: 12px; }
+.hm-acts { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.hm-set { color: #fff; background: #1d4ed8; border-color: transparent; }
+.hm-set:hover { background: #2563eb; }
+.hm-set:active { background: #1e40af; }
 .hm-id { display: flex; align-items: center; gap: 12px; min-width: 0; }
 .hm-id h2 { margin: 0; font-size: 18px; letter-spacing: -0.01em; }
 .hm-id p { margin: 0; }
