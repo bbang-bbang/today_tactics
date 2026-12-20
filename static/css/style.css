@@ -9325,3 +9325,10 @@ button.user-logout { background: transparent; cursor: pointer; font-family: inhe
 .site-foot { max-width: 980px; margin: 8px auto 0; padding: 16px 14px 28px; border-top: 1px solid rgba(255, 255, 255, 0.08); color: #94a3b8; font-size: 12px; line-height: 1.6; }
 .site-foot p { margin: 0 0 6px; }
 .site-foot b { color: #cbd5e1; margin-right: 6px; }
+
+/* 터치 기기: 작은 버튼 누르기 편하게 (2026-12-21 QA) — 레이아웃은 건드리지 않고 눌리는 영역만 넓히거나 최소 높이 부여 */
+@media (pointer: coarse) {
+    .kmc-fav-btn { position: relative; }
+    .kmc-fav-btn::after { content: ""; position: absolute; inset: -12px -10px; }
+    .tf-chip, .gl-league-btn, .league-tab-btn, .gd-open-btn, .match-strip-toggle { min-height: 36px; }
+}

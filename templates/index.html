@@ -31,7 +31,7 @@
     <link rel="apple-touch-icon" href="/static/img/favicon.png">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard-dynamic-subset.css">
-    <link rel="stylesheet" href="/static/css/style.css?v=180">
+    <link rel="stylesheet" href="/static/css/style.css?v=181">
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="/static/js/boot.js?v=1"></script>
 </head>
@@ -225,7 +225,7 @@
                     <div class="ltb-group ltb-speed">
                         <span class="ltb-label">속도</span>
                         <div class="ltb-speed-row">
-                            <input id="anim-speed" type="range" min="0.5" max="4" step="0.5" value="1">
+                            <input id="anim-speed" aria-label="애니메이션 재생 속도" type="range" min="0.5" max="4" step="0.5" value="1">
                             <span id="anim-speed-label" class="ltb-speed-val">1.0x</span>
                         </div>
                     </div>
@@ -791,7 +791,7 @@
         <div class="modal-content ta-modal-content">
             <div class="ta-header">
                 <h2 class="ta-title">📊 팀 분석</h2>
-                <select id="ta-team-select" class="ta-team-select"></select>
+                <select id="ta-team-select" class="ta-team-select" aria-label="분석할 팀"></select>
                 <div id="ta-year-filter" class="year-filter-wrap"></div>
                 <button id="ta-close" class="modal-btn cancel">닫기</button>
             </div>
@@ -1071,7 +1071,7 @@
 
     <!-- 지연 로딩 모듈 (탭/버튼 최초 사용 시 workspace.js 의 ttLazy 가 로드). 버전은 캐시 무효화용 -->
     <script type="application/json" id="tt-lazy">{
-        "k2heatmap": "/static/js/k2heatmap.js?v=19",
+        "k2heatmap": "/static/js/k2heatmap.js?v=20",
         "team_compare": "/static/js/team_compare.js?v=16",
         "analytics": "/static/js/analytics.js?v=23",
         "team_charts": "/static/js/team_charts.js?v=4",
