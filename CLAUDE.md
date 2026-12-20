@@ -97,6 +97,7 @@ today_tactics/
     today_tactics.service            #   systemd 유닛
   saves/                             # 전술판 저장 파일 (JSON)  ※ gitignored
   squads/                            # 스쿼드 파일 (default_*.json + {team}_2026.json, 60개)
+  docs/data-sources.md               # 데이터 출처 현황 — 테이블·지표·기능별 SofaScore/공식 의존도, 대체 가능성, 위험(2026-12-21)
   checklist/                         # 개발 프로세스 문서
     history.md                       #   작업 히스토리 (대용량, masking 자동화)
     backlog.md                       #   백로그
