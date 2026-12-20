@@ -32,6 +32,7 @@ K1_TID = 410
 PLAYOFF_TID = 9410          # 합성 ID — 'K리그 PO(K2 PO·승강 PO)'. SofaScore 대회 ID와 겹치지 않는 값
 VISITOR_RATIO = 0.25        # 리그 최다 경기 수 대비 이 비율 미만이면 외부 팀
 MIN_SEASON_GAMES = 20       # 시즌 최다 경기 수가 이보다 적으면 판정 보류
+MIN_ROUND_SIZE = 6          # K2 PO 판정: 정규 라운드 경기 수(중앙값)가 이보다 작으면 라운드 데이터를 믿지 않음
 
 
 def find_playoffs(conn):
@@ -87,6 +88,8 @@ def find_k2_playoffs(conn):
         for r in evs:
             cnt[r[2]] = cnt.get(r[2], 0) + 1
         size = sorted(cnt.values())[len(cnt) // 2]
+        if size < MIN_ROUND_SIZE:      # 라운드 정보가 불규칙한 과거 시즌(예: 2023 K2 라운드당 3경기)은 판정하지 않음
+            continue
         last_full = max((rd for rd, n in cnt.items() if n >= size), default=0)
         po_rounds = {rd for rd, n in cnt.items() if rd > last_full and n * 2 < size}
         if not po_rounds:
