@@ -226,7 +226,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         const focusKeys = n.weak_metrics.map(w => w.key);
         const tbl = "pos-" + n.group;
         _redraw[tbl] = () => needTable(tbl, n);
-        return `<section class="rc-need${n.is_weak ? "" : " is-minor"}" aria-label="${ttEsc(n.label)} — 영입 우선순위 ${n.priority}">
+        return `<section class="rc-need${n.is_weak ? "" : " is-minor"}" data-rc-group="${ttEsc(n.group)}" aria-label="${ttEsc(n.label)} — 영입 우선순위 ${n.priority}">
           <details class="rc-need-fold"${n.is_weak ? " open" : ""}>
             <summary class="rc-need-head">
                 <span class="rc-prio${n.is_weak ? " is-weak" : ""}">${n.priority}순위</span>
@@ -393,6 +393,20 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             .catch(() => {});
     }
 
+    // 시즌 리뷰 '보강 우선순위'에서 넘어온 포지션(window.ttRecruitFocus)을 펼치고 그 자리로 스크롤 — 한 번 쓰면 비움
+    function applyFocus() {
+        const g = window.ttRecruitFocus;
+        if (!g) return;
+        const sec = document.querySelector(`#rc-body [data-rc-group="${String(g).replace(/["\\]/g, "")}"]`);
+        if (!sec) return;
+        window.ttRecruitFocus = null;
+        const det = sec.querySelector("details");
+        if (det) det.open = true;
+        sec.scrollIntoView({ block: "start", behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+        sec.classList.add("rc-focus");
+        setTimeout(() => sec.classList.remove("rc-focus"), 2200);
+    }
+
     function load() {
         const body = document.getElementById("rc-body");
         if (!body || !_team) return;
@@ -421,6 +435,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
                 _rows = {}; _sort = {}; _redraw = {};
                 const inner = j.mode === "style" ? styleHtml(j) : j.mode === "similar" ? similarHtml(j) : bodyHtml(j);
                 body.innerHTML = playerPickerHtml() + inner;
+                applyFocus();
             })
             .catch(err => {
                 console.error("[영입 추천 실패]", err);
@@ -545,7 +560,9 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             if (!el) return;
             teamsReady().then(() => {
                 const want = slug && _teams.some(t => t.id === slug) ? slug : (_team || "suwon");
-                if (el._rcBound && want === _team) return;      // 이미 그 팀을 보고 있으면 다시 그리지 않음
+                const modeFix = !!window.ttRecruitFocus && _mode !== "position";   // 포지션 지정으로 오면 '포지션 보강' 모드로
+                if (modeFix) _mode = "position";
+                if (el._rcBound && want === _team && !modeFix) { applyFocus(); return; }      // 이미 그 팀을 보고 있으면 다시 그리지 않음
                 _team = want;
                 el.innerHTML = controlsHtml();
                 bind(el);

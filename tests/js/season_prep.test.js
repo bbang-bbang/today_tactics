@@ -38,3 +38,9 @@ test("prep_no_weak_position", () => {
   const h = SP.html({ review, sv, xg, recruit: { needs: [need("풀백", 1, false)] }, teamId: 7 });
   assert.match(h, /뚜렷하게 약한 포지션이 없습니다/);
 });
+
+test("prep_need_buttons_carry_position_group", () => {
+  const h = SP.html({ review, sv, xg, recruit: { needs: [{ ...need("윙어", 1, true), group: 'w"ing' }] }, teamId: 7 });
+  assert.match(h, /<button[^>]*data-sr-recruit[^>]*data-sr-group="w&quot;ing"/);
+  assert.doesNotMatch(h, /data-sr-group="w"ing"/);
+});

@@ -331,6 +331,8 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
             }
             if (e.target.closest("[data-sr-recruit]")) {   // 영입 추천 탭을 같은 팀으로 열기
                 window.ttRecruitWant = _team;   // 팀 분석 목록이 아직 비어 있어도 이 팀으로
+                const g = e.target.closest("[data-sr-recruit]").dataset.srGroup;
+                window.ttRecruitFocus = g || null;   // 보강 우선순위 항목이면 영입 추천에서 그 포지션을 펼쳐 보여 줌
                 const tab = document.querySelector('.ws-team-mode[data-tmode="recruit"]');
                 if (tab) tab.click();
                 return;

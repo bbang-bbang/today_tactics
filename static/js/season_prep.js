@@ -40,7 +40,8 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         if (!recruit || !recruit.needs) return `<p class="sr-muted">보강 우선순위를 불러오지 못했습니다.</p>`;
         const weak = recruit.needs.filter(n => n.is_weak).slice(0, 3);
         const list = weak.length
-            ? `<ol class="sp-needs">${weak.map(n => `<li><b>${ttEsc(n.label)}</b> <span class="sr-muted">${ttEsc(n.reason)}</span></li>`).join("")}</ol>`
+            ? `<ol class="sp-needs">${weak.map(n => `<li><button type="button" class="sp-need" data-sr-recruit data-sr-group="${ttEsc(n.group)}"
+                    title="영입 추천에서 ${ttEsc(n.label)} 후보 보기"><b>${ttEsc(n.label)}</b> <span class="sr-muted">${ttEsc(n.reason)}</span>&nbsp;<span class="sp-go" aria-hidden="true">→</span></button></li>`).join("")}</ol>`
             : `<p class="sr-muted">리그 중앙값보다 뚜렷하게 약한 포지션이 없습니다.</p>`;
         return `${list}<button type="button" class="sp-btn" data-sr-recruit>영입 후보 보기 →</button>`;
     }
