@@ -9307,3 +9307,6 @@ button.user-logout { background: transparent; cursor: pointer; font-family: inhe
     .hm-wide { grid-column: 1 / -1; }
     .hm-wrap { padding-top: 20px; }
 }
+
+/* 전술판 캔버스: 터치로 선수·화살표를 끌 때 페이지가 같이 스크롤되지 않게 (2026-12-20) */
+#canvas-container canvas { touch-action: none; }

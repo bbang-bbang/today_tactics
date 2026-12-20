@@ -61,12 +61,15 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
         const toolbar = document.getElementById("left-toolbar");
         const bench = document.getElementById("bench-panel");
         const hud = document.getElementById("formation-hud");
-        const toolbarW = toolbar ? toolbar.offsetWidth : 0;
-        const benchW = bench ? bench.offsetWidth : 0;
+        // 모바일(≤768px)은 툴바·벤치가 캔버스 위·아래로 쌓인다(column) → 가로폭을 빼면 캔버스가 최소 크기로 쪼그라든다.
+        // 세로 배치일 땐 폭만 제한하고 높이는 비율로 결정(페이지가 세로 스크롤).
+        const stacked = getComputedStyle(container).flexDirection === "column";
+        const toolbarW = (!stacked && toolbar) ? toolbar.offsetWidth : 0;
+        const benchW = (!stacked && bench) ? bench.offsetWidth : 0;
         // HUD + gap(10px) 만큼 캔버스 세로 공간 축소
         const hudH = hud ? hud.offsetHeight + 10 : 0;
         const maxW = container.clientWidth - 32 - toolbarW - benchW;
-        const maxH = container.clientHeight - 32 - hudH;
+        const maxH = stacked ? Infinity : container.clientHeight - 32 - hudH;
         let w = maxW, h = w / PITCH_RATIO;
         if (h > maxH) { h = maxH; w = h * PITCH_RATIO; }
         canvas.width = Math.floor(w);
