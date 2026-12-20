@@ -11065,18 +11065,21 @@ def _fetch_all_games_db(league_id, year):
             SELECT game_date, game_time, home_kid, away_kid,
                    home_team_name, away_team_name, home_goal, away_goal, end_yn
             FROM kleague_schedule
-            WHERE year=? AND league_id=?
+            WHERE year=? AND league_id=? AND meet_seq=?
             ORDER BY game_date, game_time
-        """, (year, league_id))
+        """, (year, league_id, league_id))   # 정규 리그만(meet_seq: K1=1·K2=2) — 승강 PO(meet_seq 3) 제외
         ks_rows = cur.fetchall()
         # date_ts 범위 조건 → idx_events_date 인덱스 활용
         cur.execute("""
-            SELECT date(date_ts, 'unixepoch'), home_team_id, round
+            SELECT date(date_ts, 'unixepoch'), home_team_id, round, tournament_id
             FROM events
-            WHERE round IS NOT NULL
+            WHERE (round IS NOT NULL OR tournament_id = 9410)
               AND date_ts >= strftime('%s', ?) AND date_ts < strftime('%s', ?)
         """, (f"{year}-01-01", f"{year+1}-01-01"))
-        round_map = {(r[0], r[1]): r[2] for r in cur.fetchall()}
+        _ev = cur.fetchall()
+        round_map = {(r[0], r[1]): r[2] for r in _ev if r[3] != 9410}
+        # K2 준PO·PO는 공식 일정에서 정규 라운드(35·36)로 섞여 내려온다 — events 의 PO(9410)로 식별해 제외
+        po_keys = {(r[0], r[1]) for r in _ev if r[3] == 9410}
         con.close()
     except Exception:
         return []
@@ -11084,6 +11087,8 @@ def _fetch_all_games_db(league_id, year):
     for row in ks_rows:
         gdate, gtime, hkid, akid, hname, aname, hgoal, agoal, end_yn = row
         home_ssid = _KID_TO_SSID.get(hkid)
+        if home_ssid and (gdate, home_ssid) in po_keys:
+            continue
         rnd = round_map.get((gdate, home_ssid)) if home_ssid else None
         finished = end_yn == 'Y'
         games.append({
