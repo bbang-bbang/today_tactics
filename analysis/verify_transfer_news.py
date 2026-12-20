@@ -133,5 +133,10 @@ check("'기타'는 같은 소식의 주요 분류 묶음에 합침", sorted((c["
 cl = cluster([_it("김지호 잘츠부르크 이적", ts=0), _it("김지호 잘츠부르크 이적 확정", ts=86400 * 10)])
 check("7일 넘으면 따로", len(cl), 2)
 
+# 실측(12/20): 수상 단어 때문에 빠진 계약 기사 · 감독 선임 · '동행 이어간다'
+check("MVP 언급돼도 계약 합의는 포함", classify("[단독] 울산HD, '브라질 특급' 네게바와 3년 계약 합의...MVP 이동경과 시너지 기대"), "rumor")
+check("지휘봉 잡는다 = 감독 선임 소식", classify("파울루 벤투, 전북현대 지휘봉 잡는다...세르지우 제주SK 감독과 맞대결 '관심'"), "rumor")
+check("동행 이어간다 = 재계약", classify("[공식발표] '2년 연속 준우승' 대전, '36세 캡틴' 주민규와 동행 이어간다"), "renewal")
+check("수상 기사는 여전히 제외(영입 단어 없음)", classify("울산 이동경 '2년 연속' K리그1 MVP 수상! 최다도움상-베스트11"), None)
 print(f"\n{'OK' if not fails else 'FAIL'} — 실패 {fails}건")
 sys.exit(1 if fails else 0)
