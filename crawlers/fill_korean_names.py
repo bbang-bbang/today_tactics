@@ -30,7 +30,7 @@ TEAMS = [
     {"id": "jeonnam",  "sofascore_id": 7643},
     {"id": "seongnam", "sofascore_id": 7651},
     {"id": "daegu",    "sofascore_id": 7644},
-    {"id": "gyeongnam","sofascore_id": 7641},
+    {"id": "gyeongnam","sofascore_id": 22020},   # 2026-12-20: 7641 은 오타였음(main.py·teams 는 22020) — 경남 선수 name_ko·신체정보 백필이 계속 건너뛰어짐
     {"id": "suwon_fc", "sofascore_id": 41261},
     {"id": "seouland", "sofascore_id": 189422},
     {"id": "ansan",    "sofascore_id": 248375},
