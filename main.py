@@ -3357,7 +3357,7 @@ def get_match_prediction():
 
     import datetime
     now_month = datetime.datetime.now().month
-    now_year  = str(datetime.datetime.now().year)
+    now_year  = _current_season()   # 달력 연도 아님 — 1월 비시즌에 2027 빈 데이터로 전환되는 것 방지
 
     def compute_standings(year):
         """현재 순위표 계산 (해당 리그 기준)"""
@@ -11055,6 +11055,35 @@ _KID_TO_SSID = {
     for kid, slug in KLEAGUE_TEAM_CODE.items()
 }
 
+def _games_year(league_id):
+    """일정 조회 기본 연도 — 달력 연도에 kleague_schedule 행이 있으면 그 해, 없으면 직전 해.
+    (1월 1일부터 2027 일정이 DB에 들어오기 전까지 라운드·다음 경기·시즌 시뮬이 빈 화면이 되는 것을 막고,
+    2027 일정이 올라오면 자동으로 넘어간다.) 10분 캐시."""
+    import datetime
+    cur_y = datetime.datetime.now().year
+    ck = f"gy|{league_id}|{cur_y}"
+    now = time.time()
+    with _GAMES_CACHE_LOCK:
+        hit = _GAMES_CACHE.get(ck)
+        if hit and hit[0] > now:
+            return hit[1]
+    y = cur_y
+    try:
+        con = sqlite3.connect(DB_PATH)
+        try:
+            n = con.execute("SELECT COUNT(*) FROM kleague_schedule WHERE year=? AND league_id=? AND meet_seq=?",
+                            (cur_y, league_id, league_id)).fetchone()[0]
+        finally:
+            con.close()
+        if not n:
+            y = cur_y - 1
+    except sqlite3.Error:
+        pass
+    with _GAMES_CACHE_LOCK:
+        _GAMES_CACHE[ck] = (now + 600, y)
+    return y
+
+
 def _fetch_all_games_db(league_id, year):
     """kleague_schedule DB + events round 조회 → API 호환 형식 리스트 반환."""
     import sqlite3
@@ -11124,7 +11153,7 @@ def _fetch_k2_all_games(year=None):
     """K2 전체 경기(완료+예정) — kleague_schedule DB 기반, 외부 API 미사용."""
     import datetime
     if year is None:
-        year = datetime.datetime.now().year
+        year = _games_year(2)
     _ck = f"k2|{year}"
     _now = time.time()
     with _GAMES_CACHE_LOCK:
@@ -11236,7 +11265,7 @@ def _fetch_k1_all_games(year=None):
     """K1 전체 경기(완료+예정) — kleague_schedule DB 기반, 외부 API 미사용."""
     import datetime
     if year is None:
-        year = datetime.datetime.now().year
+        year = _games_year(1)
     _ck = f"k1|{year}"
     _now = time.time()
     with _GAMES_CACHE_LOCK:
@@ -11866,7 +11895,7 @@ def _season_sim_inputs(league):
     cur  = conn.cursor()
     # cutoff = 가장 이른 pending 매치 직전. 단순화: 현재 시점.
     as_of_ts = int(datetime.now().timestamp())
-    year_str = str(datetime.now().year)
+    year_str = str(_games_year(1 if league == "k1" else 2))
 
     pending_probs = []
     for g in pending_games:
