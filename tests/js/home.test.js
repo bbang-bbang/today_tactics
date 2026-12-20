@@ -45,3 +45,19 @@ test("kindLabel_fallback", () => {
   assert.equal(H.kindLabel("official"), "오피셜");
   assert.equal(H.kindLabel("unknown"), "기타");
 });
+
+test("seasonDiff_promotion_relegation_and_counts", () => {
+  const cur = [{ id: "a", league: "K1" }, { id: "b", league: "K1" }, { id: "c", league: "K2" }, { id: "d", league: "K2" }, { id: "e", league: "K3" }];
+  const nxt = [{ id: "a", league: "K2" }, { id: "b", league: "K1" }, { id: "c", league: "K1" }, { id: "d", league: "K2" }, { id: "e", league: "K3" }];
+  const d = H.seasonDiff(cur, nxt);
+  assert.deepEqual(d.up.map((t) => t.id), ["c"]);
+  assert.deepEqual(d.down.map((t) => t.id), ["a"]);
+  assert.equal(d.k1, 2); assert.equal(d.k2, 2);
+});
+
+test("seasonDiff_no_change_or_bad_input_returns_null", () => {
+  const t = [{ id: "a", league: "K1" }];
+  assert.equal(H.seasonDiff(t, t), null);
+  assert.equal(H.seasonDiff(null, t), null);
+  assert.equal(H.seasonDiff(t, undefined), null);
+});

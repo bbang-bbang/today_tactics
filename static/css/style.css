@@ -9237,6 +9237,12 @@ button.user-logout { background: transparent; cursor: pointer; font-family: inhe
 /* ═══ 홈 탭 (2026-12-20, home.js) — 팬 첫 화면. 모바일 우선, 클래스는 .hm-* 로 격리 ═══ */
 #ws-home { --hm-accent: #3b82f6; }
 .hm-wrap { max-width: 980px; margin: 0 auto; padding: 14px 12px 28px; color: #e3eaff; font-size: 14px; line-height: 1.5; }
+.hm-banner { margin: 0 0 12px; padding: 12px 14px; background: rgba(29, 78, 216, 0.14); border: 1px solid rgba(147, 197, 253, 0.35); border-radius: 12px; font-size: 13px; }
+.hm-banner p { margin: 6px 0 0; color: #dbe7ff; }
+.hm-bn-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.hm-bn-mine { color: #fff !important; font-size: 14px; }
+.hm-bn-up { color: #86efac; font-weight: 700; }
+.hm-bn-down { color: #fca5a5; font-weight: 700; }
 .hm-hero h2 { margin: 6px 0 4px; font-size: 20px; letter-spacing: -0.01em; }
 .hm-sub { margin: 0 0 14px; color: #94a3b8; font-size: 13px; }
 .hm-grp { margin: 16px 0 8px; font-size: 13px; color: #94a3b8; font-weight: 600; letter-spacing: 0; }

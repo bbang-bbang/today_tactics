@@ -519,6 +519,10 @@ def _cache_generation_gate():
         _sync_cache_generation()
     except Exception:
         pass        # 캐시 동기화 실패가 요청 처리를 막으면 안 됨
+    try:
+        _sync_team_leagues()
+    except Exception:
+        pass
     return None
 
 
@@ -730,6 +734,50 @@ TEAMS = [
     {"id": "jincheon", "sofascore_id": 1169782,"name": "진천 HR FC",         "short": "진천",   "league": "K3", "primary": "#000000", "secondary": "#ffffff", "accent": "#ffffff", "emblem": "", "border_home": "#000000", "border_away": "#000000"},
 ]
 
+# ── 시즌별 리그 소속 (승강 반영) ──────────────────────────────────────
+# TEAMS[*]["league"] 는 '기준 시즌(2026)' 값. 승강이 있는 시즌은 아래 표에 '바뀌는 팀만' 적는다.
+# 연도 Y 의 소속 = 기준값에 Y 이하의 가장 큰 연도 표를 덮어쓴 것 (2028 이후는 새 표가 생기기 전까지 2027 유지).
+# 적용 시점: 현재 시즌(_current_season = DB 마지막 종료 K1/K2 경기 연도)이 바뀔 때 → 2027 첫 경기 종료 후 자동 전환.
+# 그 전에는 /api/teams?season=2027 로만 미리 조회(홈 '2027 안내 배너').
+_TEAM_BASE_LEAGUE = {t["id"]: t["league"] for t in TEAMS}
+SEASON_LEAGUE_CHANGES = {
+    # 2026 결과: 김천 강등(K1 12위), K2 1·2위 수원 삼성·수원FC 직행 + 승격PO 우승 대구 승격
+    2027: {"suwon": "K1", "suwon_fc": "K1", "daegu": "K1", "gimcheon": "K2"},
+}
+
+
+def _leagues_for_season(year):
+    """{team_id: 'K1'|'K2'|'K3'} — year 시즌 기준 소속."""
+    out = dict(_TEAM_BASE_LEAGUE)
+    try:
+        y = int(year)
+    except (TypeError, ValueError):
+        return out
+    ys = [k for k in SEASON_LEAGUE_CHANGES if k <= y]
+    if ys:
+        out.update(SEASON_LEAGUE_CHANGES[max(ys)])
+    return out
+
+
+_TEAMS_LEAGUE_YEAR = {"v": None}
+
+
+def _sync_team_leagues():
+    """현재 시즌에 맞춰 TEAMS 의 league 를 맞춘다 (시즌이 바뀐 첫 요청에서 1회 + 캐시 비움)."""
+    try:
+        y = int(_current_season())
+    except (TypeError, ValueError):
+        return
+    if _TEAMS_LEAGUE_YEAR["v"] == y:
+        return
+    first = _TEAMS_LEAGUE_YEAR["v"] is None
+    lg = _leagues_for_season(y)
+    for t in TEAMS:
+        t["league"] = lg.get(t["id"], t["league"])
+    _TEAMS_LEAGUE_YEAR["v"] = y
+    if not first:
+        _clear_local_caches()
+
 
 @app.route("/api/leagues")
 def get_leagues():
@@ -820,6 +868,11 @@ def get_leagues():
 
 @app.route("/api/teams")
 def teams():
+    # ?season=2027 → 그 시즌 소속으로 바꾼 사본 (승강 반영 미리보기). 숫자가 아니면 무시(현재 값)
+    y = request.args.get("season", "")
+    if y.isdigit() and 2000 <= int(y) <= 2100:
+        lg = _leagues_for_season(int(y))
+        return jsonify([dict(t, league=lg.get(t["id"], t["league"])) for t in TEAMS])
     return jsonify(TEAMS)
 
 

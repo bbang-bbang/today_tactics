@@ -45,18 +45,45 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         return `${+m[2]}월 ${+m[3]}일(${wd})${time ? " " + time : ""}`;
     }
 
-    const api = { kindLabel, relTime, myProbs, fmtKickoff, safeUrl };
+    /** 현재 소속(cur) → 다음 시즌 소속(next) 변동. K1/K2 팀만 비교. 변동이 없으면 null */
+    function seasonDiff(cur, next) {
+        if (!Array.isArray(cur) || !Array.isArray(next)) return null;
+        const lg = {}; cur.forEach((t) => { lg[t.id] = t.league; });
+        const up = [], down = [];
+        let k1 = 0, k2 = 0;
+        next.forEach((t) => {
+            if (t.league === "K1") k1++; else if (t.league === "K2") k2++;
+            const was = lg[t.id];
+            if (was === "K2" && t.league === "K1") up.push(t);
+            else if (was === "K1" && t.league === "K2") down.push(t);
+        });
+        if (!up.length && !down.length) return null;
+        return { up, down, k1, k2 };
+    }
+
+    const api = { kindLabel, relTime, myProbs, fmtKickoff, safeUrl, seasonDiff };
     if (typeof module !== "undefined" && module.exports) module.exports = api;
     if (!root || !root.document) return;
 
     // ── 화면 ─────────────────────────────────────────────────────────
     const $ = (id) => root.document.getElementById(id);
-    let _teams = null, _team = null, _req = 0, _picking = false, _shared = false;
+    let _teams = null, _team = null, _req = 0, _picking = false, _shared = false, _diff = null;
     const getJson = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
     const stored = () => { try { return root.localStorage.getItem(KEY) || ""; } catch (e) { return ""; } };
     const store = (v) => { try { root.localStorage.setItem(KEY, v); } catch (e) { /* noop */ } };
     const emblem = (t) => (t && t.emblem ? `<img class="hm-emblem" src="/static/img/emblems/${ttEsc(t.emblem)}" alt="" width="40" height="40" loading="lazy">` : `<span class="hm-emblem hm-emblem-none" aria-hidden="true"></span>`);
     const skel = (n) => `<div class="hm-skel" role="status" aria-label="불러오는 중">${"<i></i>".repeat(n || 3)}</div>`;
+
+    /** 다음 시즌 안내 — 현재 소속과 다음 시즌 소속이 다를 때만(시즌이 바뀌면 저절로 사라짐) */
+    function bannerHtml(myId) {
+        if (!_diff) return "";
+        const nm = (l) => l.map((t) => ttEsc(t.short || t.name)).join("·");
+        const mine = myId ? _diff.up.concat(_diff.down).find((t) => t.id === myId) : null;
+        const mineLine = mine ? `<p class="hm-bn-mine"><b>${ttEsc(mine.name)}</b> — 2027시즌 <b>${mine.league === "K1" ? "K리그1 승격" : "K리그2 강등"}</b></p>` : "";
+        return `<aside class="hm-banner" aria-label="2027 시즌 안내"><div class="hm-bn-top"><b>2027 시즌 미리보기</b><span class="hm-chip">일정 공개 전</span></div>
+            ${mineLine}<p>${_diff.up.length ? `<span class="hm-bn-up">▲ 승격 → K리그1</span> ${nm(_diff.up)}` : ""}${_diff.up.length && _diff.down.length ? " · " : ""}${_diff.down.length ? `<span class="hm-bn-down">▼ 강등 → K리그2</span> ${nm(_diff.down)}` : ""}</p>
+            <p class="hm-muted">K리그1 ${_diff.k1}팀 · K리그2 ${_diff.k2}팀 — 아래 기록은 2026 시즌 기준입니다.</p></aside>`;
+    }
 
     function chooserHtml() {
         const grp = (lg, label) => {
@@ -126,12 +153,12 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
     function load() {
         const el = $("ws-home");
         if (!el || !_teams) return;
-        if (!_team || _picking) { el.innerHTML = `<div class="hm-wrap">${chooserHtml()}</div>`; return; }
+        if (!_team || _picking) { el.innerHTML = `<div class="hm-wrap">${bannerHtml(_team)}${chooserHtml()}</div>`; return; }
         const team = _teams.find((t) => t.id === _team);
         if (!team) { _team = null; load(); return; }
         const id = ++_req, lg = team.league === "K1" ? "k1" : "k2";
         el.style.setProperty("--hm-accent", team.primary || "#3b82f6");
-        el.innerHTML = `<div class="hm-wrap">
+        el.innerHTML = `<div class="hm-wrap">${bannerHtml(team.id)}
             <header class="hm-head"><div class="hm-id">${emblem(team)}<div><h2>${ttEsc(team.name)}</h2><p class="hm-muted">${team.league === "K1" ? "K리그1" : "K리그2"} · ${_shared ? "공유받은 팀" : "내 팀"}</p></div></div>
               <div class="hm-acts">${_shared ? `<button type="button" class="hm-change hm-set" data-hm-save>내 팀으로 설정</button>` : ""}
               <button type="button" class="hm-change" data-hm-share>공유</button>
@@ -200,7 +227,8 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             bind(el);
             if (_teams) { load(); return; }
             el.innerHTML = `<div class="hm-wrap">${skel(3)}</div>`;
-            getJson("/api/teams").then((t) => {
+            Promise.all([getJson("/api/teams"), getJson("/api/teams?season=2027")]).then(([t, nx]) => {
+                _diff = seasonDiff(t, nx);
                 if (!Array.isArray(t)) { el.innerHTML = `<div class="hm-wrap"><p class="hm-empty" role="alert">팀 목록을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.</p></div>`; return; }
                 _teams = t.filter((x) => x.league === "K1" || x.league === "K2");
                 const s = stored();
