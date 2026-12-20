@@ -55,7 +55,7 @@ today_tactics/
       k2heatmap.js                   # K2 히트맵 시각화
       player_analytics.js            # 선수 개인 분석 모달
       player_report.js               # 선수 리포트 패널 (레이더 차트, 스탯 바)
-      prediction.js                  # 경기 예측 + 시즌 시뮬레이션 + 백테스트(기준선 비교) + 승강 PO 시나리오
+      prediction.js                  # 경기 예측 + 시즌 시뮬레이션 + 백테스트(기준선 비교)
       team_compare.js                # 팀 비교 모달 (Chart.js 레이더 오버레이)
       workspace.js                   # 작업공간 탭 컨트롤러 + 지연 로딩(ttLazy) — 팀 탭 5모드(분석·비교·심화·영입·시즌 리뷰)
       pass_network.js                # 팀 패스 네트워크 (K리그 공식 패스 행렬)
@@ -156,7 +156,6 @@ today_tactics/
 | `/api/player-analytics` | 선수 개인 분석 (활동량 지수 포함) |
 | `/api/prediction-backtest` | 롤링 백테스트 + 기준선 3종(홈 승·승점률·리그 분포)·Brier skill |
 | `/api/season-simulation` | 남은 경기 몬테카를로 (K1 파이널 A/B 분리 반영) |
-| `/api/promotion-playoff` | 승강 PO 대진 확률·홈앤드어웨이 승산 (리그 간 격차 보정, 2026 규정) |
 | `/api/team-recruit` | 영입 추천 — 약한 세부 포지션·지표 → K1·K2 후보 |
 | `/api/season-review` | 팀 시즌 리뷰 (순위 흐름·분할 기록·핵심 선수·예측 적중) |
 | `/api/insights/top-performers` | 리그×세부 포지션 백분위 종합 점수 (영입 추천·시즌 리뷰가 재사용) |
@@ -164,7 +163,7 @@ today_tactics/
 | `/api/transfer-news`, `/api/transfer-news-feed` | 이적 소식(구글 뉴스 RSS 제목·링크) — 팀 카드 / 상단 '이적시장' 탭 소식판 |
 | `/api/update-status` | 헤더 신선도 배지 (`.update_status.json` + 크론 일정) |
 
-> 자체 순위 계산(시즌 리뷰·시뮬·승강 PO·순위 추이)은 **K리그 규정 '승점 → 다득점 → 득실차'** + K1 33라운드 뒤 파이널 A/B 분리(`_k1_split_set`). 메인 순위표(`/api/standings`)는 공식 API 그대로.
+> 자체 순위 계산(시즌 리뷰·시뮬·순위 추이)은 **K리그 규정 '승점 → 다득점 → 득실차'** + K1 33라운드 뒤 파이널 A/B 분리(`_k1_split_set`). 메인 순위표(`/api/standings`)는 공식 API 그대로.
 
 ---
 

@@ -333,3 +333,5 @@ ssh -i $KEY $R "sudo systemctl restart today_tactics"   # 템플릿 변경 시 �
 - **프론트 '📈 심화 인사이트' 탭 4종**: ⏱ 시간대 · ⚡ 선제골 영향 · 🎯 xG vs 실제 득점 누적 · 🥇 득점 기여 분포. fetch는 fail-soft(`.catch(()=>({}))`).
 - **프루닝됨**: 🥊 파울 성향(discipline) — 카드 미수집+과거 파울 희소로 제거(`fe63b9d`).
 - **⚠️ 데이터 정합성**: `match_player_stats.team_id`에 **팀 비참가 경기 오태깅 행**(ulsan team_id=7653인데 비참가 382건). mps 집계 시 `(e.home_team_id=? OR e.away_team_id=?)` 참가 필터 필수. **2026 단일시즌은 오염 없어 연도필터 시 안 드러남 — 전체 집계에서만 터짐.** league-rankings xG 등 동일 패턴 잠재 영향(백로그 §4-2). 또 mps의 yellow/red_cards 전부 NULL, player_name NULL(→players.name_ko 조인).
+
+- 🗑 **승강 PO 시나리오 제거**(12/20): `/api/promotion-playoff`·카드 UI·CSS·QA 삭제. `_PO_K2_TO_K1`(영입 추천 계수)과 PO 경기 분리(STEP 26)는 유지.

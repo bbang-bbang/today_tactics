@@ -375,13 +375,6 @@ def _ls_consistent():
 qa('리그 총평 순위·합계 일관 + 시즌 리뷰(수원)와 동일', lambda: assert_(_ls_consistent()))
 qa('리그 총평 잘못된 입력 400', lambda: assert_(
     _brief_status('/api/league-season-summary?league=k3') == 400 and _brief_status('/api/league-season-summary?league=k1&year=20x6') == 400))
-d_po = get('/api/promotion-playoff')
-qa('승강 PO 대진 확률 합 = 100 - 미개최', lambda: assert_(
-    not d_po.get('ready') or abs(sum(m['prob'] for m in d_po['matchups']) + d_po['no_po_pct'] - 100) <= 1.5,
-    f"{sum(m['prob'] for m in d_po.get('matchups', []))} + {d_po.get('no_po_pct')}"))
-qa('승강 PO 잔류 확률이 범위 안·0~100', lambda: assert_(
-    not d_po.get('ready') or all(m['k1_survive_range'][0] <= m['k1_survive_pct'] <= m['k1_survive_range'][1]
-                                 and 0 <= m['k1_survive_pct'] <= 100 for m in d_po['matchups'])))
 qa('backtest 기준선 3종 + edge 일관', lambda: assert_(
     set(d_bt2.get('baselines', {})) == {'home', 'ppg', 'rate'}
     and abs(d_bt2['edge_vs_best_pct'] - (d_bt2['hit_1x2_pct'] - max(b['hit_pct'] for b in d_bt2['baselines'].values()))) <= 0.2,
