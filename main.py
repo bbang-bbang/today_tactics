@@ -11105,6 +11105,18 @@ def _fetch_all_games_db(league_id, year):
             "roundId":      rnd,
             "fieldName":    "",
         })
+    # K2 준PO·PO 는 events 에 정규 리그(777)·round 35~36 으로 들어와 있다(분리 전). 정규 라운드는 경기가 꽉 차 있고
+    # PO 라운드는 그 절반도 안 되므로, '마지막 꽉 찬 라운드 뒤의 부분 라운드'를 PO 로 보고 뺀다.
+    _cnt = {}
+    for g in games:
+        if g["roundId"]:
+            _cnt[g["roundId"]] = _cnt.get(g["roundId"], 0) + 1
+    if _cnt:
+        _size = sorted(_cnt.values())[len(_cnt) // 2]       # 중앙값 = 정규 라운드 경기 수
+        _last_full = max((r for r, n in _cnt.items() if n >= _size), default=0)
+        _po_rounds = {r for r, n in _cnt.items() if r > _last_full and n * 2 < _size}
+        if _po_rounds:
+            games = [g for g in games if g["roundId"] not in _po_rounds]
     return games
 
 
