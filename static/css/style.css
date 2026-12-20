@@ -9320,3 +9320,8 @@ button.user-logout { background: transparent; cursor: pointer; font-family: inhe
 
 /* 전술판 캔버스: 터치로 선수·화살표를 끌 때 페이지가 같이 스크롤되지 않게 (2026-12-20) */
 #canvas-container canvas { touch-action: none; }
+
+/* 데이터 출처·면책 푸터 (2026-12-21) */
+.site-foot { max-width: 980px; margin: 8px auto 0; padding: 16px 14px 28px; border-top: 1px solid rgba(255, 255, 255, 0.08); color: #94a3b8; font-size: 12px; line-height: 1.6; }
+.site-foot p { margin: 0 0 6px; }
+.site-foot b { color: #cbd5e1; margin-right: 6px; }
