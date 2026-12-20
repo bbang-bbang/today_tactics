@@ -57,6 +57,7 @@ today_tactics/
       player_report.js               # 선수 리포트 패널 (레이더 차트, 스탯 바)
       prediction.js                  # 경기 예측 + 시즌 시뮬레이션 + 백테스트(기준선 비교)
       team_compare.js                # 팀 비교 모달 (Chart.js 레이더 오버레이)
+      home.js                        # '홈' 탭(첫 화면, 팬용) — 내 팀(localStorage tt_my_team) 기준 다음 경기·예측·시즌 한눈에·이적 소식 (기존 API 조합, 신규 API 없음)
       workspace.js                   # 작업공간 탭 컨트롤러 + 지연 로딩(ttLazy) — 팀 탭 5모드(분석·비교·심화·영입·시즌 리뷰)
       pass_network.js                # 팀 패스 네트워크 (K리그 공식 패스 행렬)
       recruit.js                     # 팀 탭 '영입 추천' (/api/team-recruit)

@@ -9,7 +9,7 @@
     <link rel="apple-touch-icon" href="/static/img/favicon.png">
     <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
     <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css">
-    <link rel="stylesheet" href="/static/css/style.css?v=175">
+    <link rel="stylesheet" href="/static/css/style.css?v=176">
     <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
     <script src="/static/js/boot.js?v=1"></script>
 </head>
@@ -36,7 +36,10 @@
         </header>
         <!-- 작업공간 탭 (전술판 / 경기예측 / 팀 / 선수) — 항상 최상단(헤더 바로 아래, sticky). 선택한 매치가 전 탭 공통 맥락 -->
         <nav id="workspace-tabs" role="tablist" aria-label="작업공간">
-            <button class="ws-tab active" data-ws="tactics" aria-label="전술판" title="전술판" role="tab" aria-selected="true" tabindex="0">
+            <button class="ws-tab" data-ws="home" aria-label="홈" title="홈" role="tab" aria-selected="false" tabindex="-1">
+                <span class="ws-tab-icon" aria-hidden="true">🏠</span><span class="ws-tab-label">홈</span>
+            </button>
+            <button class="ws-tab" data-ws="tactics" aria-label="전술판" title="전술판" role="tab" aria-selected="false" tabindex="-1">
                 <span class="ws-tab-icon" aria-hidden="true">🎯</span><span class="ws-tab-label">전술판</span>
             </button>
             <button class="ws-tab" data-ws="predict" aria-label="경기예측" title="경기예측" role="tab" aria-selected="false" tabindex="-1">
@@ -94,7 +97,8 @@
         </div>
 
         <div id="workspace-panels">
-            <section class="ws-panel" id="ws-tactics" data-ws="tactics" role="tabpanel" aria-label="전술판"></section>
+            <section class="ws-panel hidden" id="ws-home" data-ws="home" role="tabpanel" aria-label="홈 — 내 팀 소식"></section>
+            <section class="ws-panel hidden" id="ws-tactics" data-ws="tactics" role="tabpanel" aria-label="전술판"></section>
             <section class="ws-panel hidden" id="ws-predict" data-ws="predict" role="tabpanel" aria-label="경기예측">
                 <!-- 시즌 시뮬레이션 (선수 탭 인사이트에서 이동) — prediction.js 가 채움 -->
                 <div id="season-sim-bar" class="season-sim-bar"></div>
@@ -1063,7 +1067,8 @@
     }</script>
 
     <!-- 작업공간 탭 컨트롤러 — 반드시 모든 모듈 스크립트 뒤에 로드 -->
-    <script src="/static/js/workspace.js?v=27"></script>
+    <script src="/static/js/home.js?v=2"></script>
+    <script src="/static/js/workspace.js?v=28"></script>
 
     <!-- 온보딩 오버레이 -->
     <div id="onboarding-overlay" class="ob-overlay" style="display:none" aria-modal="true" role="dialog" aria-label="Today Tactics 소개">
@@ -1236,6 +1241,6 @@
             <button type="button" id="gd-done" class="ob-start-btn">확인</button>
         </div>
     </div>
-    <script src="/static/js/onboarding.js?v=2"></script>
+    <script src="/static/js/onboarding.js?v=3"></script>
 </body>
 </html>

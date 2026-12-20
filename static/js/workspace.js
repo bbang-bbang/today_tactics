@@ -11,6 +11,7 @@
     const $ = (id) => document.getElementById(id);
 
     const panels = {
+        home:    $("ws-home"),
         tactics: $("ws-tactics"),
         predict: $("ws-predict"),
         team:    $("ws-team"),
@@ -142,7 +143,7 @@
             if (cmp) cmp.classList.add("hidden");
             const sel = $("ta-team-select");
             lazyLoadSeq(["squad_value", "season_prep", "season_review"]).then(() => {
-                if (_current === "team" && _teamMode === "review" && window.ttSeasonReview) window.ttSeasonReview.show(sel && sel.value);
+                if (_current === "team" && _teamMode === "review" && window.ttSeasonReview) { window.ttSeasonReview.show(window.ttReviewWant || (sel && sel.value)); window.ttReviewWant = null; }
             }).catch(lazyFail);
         } else if (mode === "recruit") {
             // 영입 추천: 단일 팀 분석에서 고른 팀을 기본값으로 (recruit.js)
@@ -181,6 +182,10 @@
 
     // ── 4) 탭별 onShow 훅 ────────────────────────────────────────────
     const onShow = {
+        home() {
+            // 팬 홈 — 내 팀 기준 다음 경기·시즌 한눈에·이적 소식 (home.js, 정적 로드)
+            if (window.ttHome) window.ttHome.show();
+        },
         tactics() {
             // 전술판 캔버스는 컨테이너 가시성에 의존 → 보일 때 재계산
             if (window.__ttResize) requestAnimationFrame(() => window.__ttResize());
@@ -294,7 +299,7 @@
         const a = ($("fhud-name-a") || {}).textContent, b = ($("fhud-name-b") || {}).textContent;
         const nm = (v) => (v || "").trim();
         const hasMatch = nm(a) && nm(a) !== "HOME" && nm(b) && nm(b) !== "AWAY";
-        const showSummary = _current !== "tactics" && _current !== "predict" && hasMatch;
+        const showSummary = _current !== "home" && _current !== "tactics" && _current !== "predict" && hasMatch;
         const rb = document.querySelector(".league-tab-panel.active .ksb-round-btn.active");
         // 매치 카드를 클릭해 정해진 팀 쌍이면 '선택 매치 + 라운드', 전술판에서 팀을 수동으로 바꾼 경우는 '전술판 팀'(라운드 없음)
         const pm = window.__ttPickedMatch;
@@ -335,6 +340,7 @@
         }).observe(cc);
     }
 
-    // ── 8) 기본 탭 = 전술판 (캔버스 정상 init 보장) ──────────────────
+    // ── 8) 시작 탭 = 홈 (팬 첫 화면). 전술판 캔버스는 먼저 한 번 init 한 뒤 홈으로 전환(정상 init 보장) ──
     switchWorkspace("tactics");
+    if (panels.home) switchWorkspace("home");
 })();

@@ -22,7 +22,16 @@
         if (obOpener && obOpener.focus && obOpener !== document.body) obOpener.focus();
         obOpener = null;
     }
-    if (!lsGet('tt_onboarded')) { showOnboarding(); }
+    // 첫 화면이 '홈'(팬용)이라 전술판 사용법 안내는 전술판 탭을 처음 열 때 띄운다 (2026-12-20)
+    if (!lsGet('tt_onboarded')) {
+        var obOnTactics = function (e) {
+            var t = e.target.closest && e.target.closest('.ws-tab[data-ws="tactics"]');
+            if (!t || lsGet('tt_onboarded')) return;
+            document.removeEventListener('click', obOnTactics, true);
+            showOnboarding();
+        };
+        document.addEventListener('click', obOnTactics, true);
+    }
     startBtn.addEventListener('click', hideOnboarding);
     // aria-modal 대화상자: Esc 로 닫고, Tab 이 뒤 화면으로 새지 않게 창 안에서 순환
     overlay.addEventListener('keydown', function (e) {
