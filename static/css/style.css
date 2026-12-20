@@ -7170,6 +7170,7 @@ body.pr-expanded-lock {
 .rc-ctl select {
     background: #0f1a2e; color: #e3eaff; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 6px;
     padding: 5px 8px; font-size: 12px; min-width: 110px; cursor: pointer; transition: border-color 0.15s ease-in-out;
+    color-scheme: dark;   /* 사파리 계열에서 네이티브 select 가 흰 배경 + 연한 글자로 읽기 어렵던 문제(2026-12-20 크로스 브라우저 확인) */
 }
 .rc-ctl select:hover { border-color: rgba(96, 165, 250, 0.6); }
 .rc-ctl select:focus-visible { outline: 2px solid #60a5fa; outline-offset: 1px; }
@@ -9204,7 +9205,7 @@ body.match-strip-collapsed .flow-section-head .flow-hint { display: none; }
 .sp-warn b { color: #fde68a; }
 .sp-needs { margin: 0 0 8px; padding-left: 20px; }
 .sp-needs li { margin: 2px 0; }
-.sp-need { background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 3px 8px; margin-left: -8px; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .15s ease-in-out, border-color .15s ease-in-out; }
+.sp-need { display: block; width: calc(100% + 8px); box-sizing: border-box; background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 3px 8px; margin-left: -8px; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .15s ease-in-out, border-color .15s ease-in-out; }
 .sp-need:hover { background: rgba(96, 165, 250, .12); border-color: rgba(147, 197, 253, .35); }
 .sp-need:active { background: rgba(96, 165, 250, .24); }
 .sp-need:focus-visible { outline: 2px solid #60a5fa; outline-offset: 2px; }
