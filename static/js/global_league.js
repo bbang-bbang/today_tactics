@@ -845,6 +845,17 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
       const r = await fetch(`/api/league/${encodeURIComponent(code)}/team-report${qs}&team_id=${encodeURIComponent(tid)}`);
       return r.ok ? r.json() : null;
     };
+    // 팀 진단(2026-12-22) — 리그 전체 xG 로 비교. 리포트를 먼저 그리고 덧붙임(실패·xG 미제공 리그면 카드 없음)
+    const addDiagnosis = async (body, tid, id) => {
+      try {
+        const r = await fetch(`/api/league/${encodeURIComponent(code)}/team-xg${qs}`);
+        if (!r.ok) return;
+        const d = await r.json();
+        const head = body.querySelector('.tr-head');
+        if (id !== _trReq || !head) return;
+        head.insertAdjacentHTML('afterend', window.ttTeamDiagnosis.html(window.ttTeamDiagnosis.diagnose(d.teams, tid)));
+      } catch (e) { console.warn('[팀 진단 실패]', e); }
+    };
     const load = async () => {
       const tid = document.getElementById('gl-tr-team').value, cid = document.getElementById('gl-tr-cmp').value;
       GL.trTeam[code] = tid; GL.trCmp[code] = cid;
@@ -856,6 +867,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
         if (id !== _trReq || !body.isConnected) return;
         if (!a || !window.ttTeamReport) { body.innerHTML = `<div class="gl-error" role="alert">팀 리포트를 만들 수 없습니다.</div>`; return; }
         body.innerHTML = b ? window.ttTeamReport.compareHtml(a, b) : window.ttTeamReport.html(a);
+        if (!b && window.ttTeamDiagnosis) addDiagnosis(body, tid, id);
       } catch (e) {
         if (id === _trReq && body.isConnected) body.innerHTML = `<div class="gl-error" role="alert">팀 리포트를 불러오지 못했습니다.</div>`;
       }

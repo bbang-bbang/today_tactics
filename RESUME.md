@@ -27,6 +27,8 @@
 - K2 준PO·PO를 정규(777)에서 9410으로 분리(운영 DB 3건, 스냅샷 `/home/rocky/players_before_k2po_20261220_2248.db`). 경기 선택·일정에서도 PO 제외.
 - 이적 소식 분류·팀 귀속('서울E' = 이랜드) 교정. `fill_korean_names.py` 경남 팀 ID 오타 수정(`analysis/verify_team_ids.py`).
 
+**해외 팀 진단 카드(12/22)**: 해외리그 > 팀 리포트 맨 위(`team_diagnosis.js`, `/api/league/<code>/team-xg` 재사용, 새 API 없음) — 결과 vs 기대 승점·공격·수비·최근 흐름·경기 방식. **전망 문구는 넣지 않음**(xG 예측력 약함). EPL·라리가 40팀 문장 확인. 위치·전개 분석은 데이터가 없어 불가. 반응을 보고 확장(홈 노출·두 팀 비교) 판단.
+
 **남은 일**
 - [x] 득점 순위·득점자 목록을 `goal_events` 기준으로(12/21 승인·적용, `goal_source.py` · 검증 `analysis/verify_goal_source.py`) — TOP 퍼포머·리그 총평·시즌 리뷰·영입 추천 표시 골, 경기 예측 득점 TOP3, 팀 분석 득점 기여. **도움은 `goal_events`에 정보가 없어 그대로**(SofaScore 중단 시 2025~ 공식 기록이 85% 이상일 때만 대체). (12/21 추가) **선수 상세도 같은 기준**: 리포트 2종(공식 리포트는 경기 기록과 양방향 일치 — `official_goal_diff`)·분석 모달·인사이트 선수 상세·상대팀별(`goal_expr`). 백분위 계산 방식·종합 점수·분석 모달 레이더는 변경 없음.
 - [ ] 이용 약관 확인(SofaScore·kleague.com·Open-Meteo) — 사람이 확인. 결과에 따라 공식 전환·폴백 설계 순서 결정.

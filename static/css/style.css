@@ -8991,6 +8991,17 @@ body.match-strip-collapsed .flow-section-head .flow-hint { display: none; }
 .tr-kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; margin: 0; font-size: 13px; }
 .tr-kv dt { color: var(--text-secondary); } .tr-kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; color: var(--text-primary); }
 .tr-pos { color: #4ade80; } .tr-neg { color: #f87171; }
+/* 팀 진단 카드 (2026-12-22, team_diagnosis.js) — 색 + 기호 + 화면낭독기 텍스트 */
+.tr-card p.td-head { margin: 0 0 10px; font-size: 16px; font-weight: 700; line-height: 1.5; }
+.td-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.td-item { display: grid; grid-template-columns: 16px 72px minmax(0, 1fr); gap: 2px 8px; align-items: baseline; padding: 8px 10px;
+    border-radius: 8px; background: rgba(255, 255, 255, 0.03); border-left: 3px solid #94a3b8; font-size: 13px; line-height: 1.5; }
+.td-good { border-left-color: #4ade80; } .td-bad { border-left-color: #f87171; } .td-warn { border-left-color: var(--warn-fg); }
+.td-mark { font-size: 12px; color: #94a3b8; } .td-good .td-mark { color: #4ade80; } .td-bad .td-mark { color: #f87171; } .td-warn .td-mark { color: var(--warn-fg); font-weight: 700; }
+.td-title { color: var(--text-secondary); font-size: 12px; }
+.td-verdict { color: var(--text-primary); font-weight: 600; }
+.td-evi { grid-column: 3; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .td-item { grid-template-columns: 16px minmax(0, 1fr); } .td-verdict, .td-evi { grid-column: 2; } }
 .tr-warn { margin-top: 6px !important; padding: 4px 8px; border-radius: 6px; background: var(--warn-bg); border: 1px solid var(--warn-border); color: var(--warn-fg) !important; font-size: 12px !important; }
 .tr-empty { margin: 0; font-size: 13px; color: var(--text-secondary); line-height: 1.5; }
 .tr-forms { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
