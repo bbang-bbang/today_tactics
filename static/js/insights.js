@@ -65,7 +65,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
   //   raw 세부(xG·슈팅·패스%·키패스·공중볼%·결정력 등)는 행 클릭 → 선수 상세 드로어에서.
   const SORT_COLS = {
     all: [...LEAD,
-      { label: "골", key: "goals", tip: "공식 K리그 기록(2025~) — 없으면 SofaScore" },
+      { label: "골", key: "goals", tip: "경기 득점 기록 기준(자책골 제외)" },
       { label: "도움", key: "assists", tip: "공식 K리그 기록(2025~) — 없으면 SofaScore" },
       { label: "종합", key: "score", tip: "같은 리그·같은 세부 포지션 안에서의 백분위(0~100, 50=평균)를 역할별 가중치로 합산 — 아래 '산정 방식' 참고" },
       { label: "창출P", key: "create_score", tip: "창출 = (키패스 + 도움×2) / 90분" },
@@ -322,8 +322,8 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
     const wRows = groups.map(g => `<li><span class="ins-fm-name">${ttEsc(GL[g] || g)}</span><span class="ins-fm-eq">${ttEsc(wLine(g))}</span></li>`).join("");
     const offN = meta.official_players || 0, allN = meta.players || 0;
     const srcNote = (currentYear !== "all" && +currentYear >= 2025)
-      ? `골·도움: <b>공식 K리그 기록</b> ${offN}/${allN}명 (공식이 빠뜨린 득점은 경기 기록으로 보정 · 공식 선수 리포트와 같은 값 · 나머지는 SofaScore) · 창출·수비·몸싸움·평점: SofaScore 수집분`
-      : `이 시즌은 공식 선수 기록이 없어 전 지표가 SofaScore 수집분입니다`;
+      ? `골: <b>경기 득점 기록</b>(자책골 제외) · 도움: <b>공식 K리그 기록</b> ${offN}/${allN}명(나머지는 SofaScore) · 창출·수비·몸싸움·평점: SofaScore 수집분`
+      : `골: 경기 득점 기록(자책골 제외) · 이 시즌은 공식 선수 기록이 없어 나머지 지표는 SofaScore 수집분입니다`;
     const formulaNote =
       `<div class="ins-formula">
          <div class="ins-formula-head">📐 종합 점수 <span class="ins-formula-tag">포지션·리그 내 백분위 · 50=평균</span></div>

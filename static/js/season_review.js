@@ -80,7 +80,7 @@ function ttSeason() { return (document.body && document.body.dataset.season) || 
                 <li>최장 무패: ${stk(r.unbeaten, "경기")}</li>
                 <li>최다 점수차 경기: ${gm(r.biggest_win)}</li>
                 <li>최다 득점 경기: ${gm(r.highest_scoring)}</li></ul></section>
-            <section class="sr-card"><h3>득점 TOP5 <span class="sr-muted">공식 기록</span></h3>${playerList(d.top_scorers, "골")}</section>
+            <section class="sr-card"><h3>득점 TOP5 <span class="sr-muted">경기 득점 기록</span></h3>${playerList(d.top_scorers, "골")}</section>
         </div>
         <div class="sr-grid2">
             <section class="sr-card"><h3>도움 TOP5</h3>${playerList(d.top_assists, "도움")}</section>

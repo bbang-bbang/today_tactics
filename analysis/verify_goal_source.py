@@ -1,0 +1,49 @@
+"""goal_source.goal_totals 검증 — 메모리 DB. 사용: python analysis/verify_goal_source.py"""
+import os
+import sqlite3
+import sys
+from datetime import datetime
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from goal_source import goal_totals  # noqa: E402
+
+ts = lambda y: int(datetime(y, 6, 1).timestamp())
+db = sqlite3.connect(":memory:")
+db.executescript("""
+CREATE TABLE events (id INTEGER, home_team_id INTEGER, away_team_id INTEGER, tournament_id INTEGER, date_ts INTEGER);
+CREATE TABLE players (id INTEGER, name TEXT, name_ko TEXT);
+CREATE TABLE goal_events (event_id INTEGER, player_id INTEGER, player_name TEXT, is_home INTEGER, is_own_goal INTEGER);
+CREATE TABLE match_player_stats (event_id INTEGER, player_id INTEGER, player_name TEXT, team_id INTEGER, goals INTEGER);
+""")
+db.executemany("INSERT INTO events VALUES (?,?,?,?,?)", [
+    (1, 10, 20, 410, ts(2026)),   # 득점 기록 있음
+    (2, 20, 10, 410, ts(2026)),   # 득점 기록 없음 → 선수 기록으로 채움
+    (3, 10, 20, 9410, ts(2026)),  # PO — 리그 집계 제외
+    (4, 10, 20, 410, ts(2025)),   # 지난 시즌
+    (5, 10, 20, 410, ts(2026)),   # 선수 기록 없음(SofaScore 중단) — 득점 기록만
+])
+db.executemany("INSERT INTO players VALUES (?,?,?)", [(1, "Kim", "김"), (2, "Lee", None)])
+db.executemany("INSERT INTO goal_events VALUES (?,?,?,?,?)", [
+    (1, 1, "K", 1, 0), (1, 1, "K", 1, 0), (1, 2, "L", 0, 0),
+    (1, 2, "L", 0, 1),            # 자책골 제외
+    (3, 1, "K", 1, 0), (4, 1, "K", 1, 0), (5, 1, "K", 1, 0),
+])
+db.executemany("INSERT INTO match_player_stats VALUES (?,?,?,?,?)", [
+    (1, 1, "K", 10, 1),           # 득점 기록이 있는 경기 — 선수 기록 값(1)은 무시
+    (2, 2, "L", 10, 3), (2, 1, "K", 10, 0),
+])
+
+checks = []
+def check(label, got, want):
+    checks.append(got == want)
+    print(("PASS" if got == want else "FAIL"), label, "" if got == want else f"got={got} want={want}")
+
+r = goal_totals(db, [410], "2026")
+check("goal_events + 기록 없는 경기 폴백, 선수 기록 없는 경기 포함", {k: v[0] for k, v in r.items()}, {1: 3, 2: 4})
+check("이름: name_ko 우선, 없으면 기록 이름", (r[1][1], r[2][1]), ("김", "L"))
+check("팀 필터(원정 골은 원정팀)", {k: v[0] for k, v in goal_totals(db, [410], "2026", team_id=20).items()}, {2: 1})
+check("팀 필터(홈 팀 + 폴백)", {k: v[0] for k, v in goal_totals(db, [410], "2026", team_id=10).items()}, {1: 3, 2: 3})
+check("연도 없음 = 전 시즌", goal_totals(db, [410])[1][0], 4)
+check("대회 없음 = 빈 결과", goal_totals(db, [], "2026"), {})
+print(f"{sum(checks)}/{len(checks)} PASS")
+sys.exit(0 if all(checks) else 1)

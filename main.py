@@ -182,6 +182,7 @@ def invalidate_api_cache():
 from flask import Flask, render_template, jsonify, request, session, redirect, url_for
 from overseas_formation import player_formations as _os_player_formations, formation_family as _formation_family
 from team_xg import team_xg_table as _team_xg_table, xg_coverage as _xg_coverage, XG_MIN_GAMES as _XG_MIN_GAMES
+from goal_source import goal_totals
 from team_xg import recent_form as _xg_recent_form
 from team_xg import half_split_predictiveness as _xg_predictiveness, validation_rows as _xg_validation_rows, _pearson as _xg_pearson, r_ci95 as _xg_r_ci95
 from squad_value import squad_value_table as _squad_value_table
@@ -2967,10 +2968,9 @@ def get_team_insights():
         cum_g += (goals or 0)
         xg_cumulative.append({"i": i, "xg": round(cum_xg, 2), "goals": cum_g})
 
-    # ── 4) 득점 기여 분포 (득점·도움 상위) ──
+    # ── 4) 득점 기여 분포 (득점·도움 상위) — 골은 경기 기록(goal_source), 도움은 선수 기록(경기 기록에 도움 정보 없음) ──
     cur.execute(f"""
-        SELECT COALESCE(p.name_ko, p.name, '?') AS nm,
-               SUM(mps.goals) AS g, SUM(mps.assists) AS a
+        SELECT mps.player_id, COALESCE(MAX(p.name_ko), MAX(p.name), '?'), SUM(mps.assists)
         FROM match_player_stats mps
         JOIN events e ON e.id = mps.event_id
         LEFT JOIN players p ON p.id = mps.player_id
@@ -2980,11 +2980,12 @@ def get_team_insights():
           AND (e.home_team_id = ? OR e.away_team_id = ?)
           {yc_e}
         GROUP BY mps.player_id
-        HAVING (SUM(mps.goals) + SUM(mps.assists)) > 0
-        ORDER BY g DESC, a DESC
-        LIMIT 8
+        HAVING SUM(mps.assists) > 0
     """, (ss_id, tid, ss_id, ss_id, *yp))
-    scorers = [{"name": nm, "g": g or 0, "a": a or 0} for nm, g, a in cur.fetchall()]
+    contrib = {pid: {"name": nm, "g": 0, "a": a or 0} for pid, nm, a in cur.fetchall()}
+    for pid, (g, nm) in goal_totals(conn, [tid], year, team_id=ss_id).items():
+        contrib.setdefault(pid, {"name": nm or "?", "g": 0, "a": 0})["g"] = g
+    scorers = sorted(contrib.values(), key=lambda x: (-x["g"], -x["a"], x["name"]))[:8]
 
     conn.close()
     return jsonify({
@@ -3519,17 +3520,8 @@ def get_match_prediction():
         """, (tid_filter,))
         _row = cur.fetchone()
         latest_yr = _row[0] if _row and _row[0] else str(datetime.now().year)
-        cur.execute("""
-            SELECT mps.player_id, COALESCE(p.name_ko, mps.player_name, p.name), SUM(mps.goals) g
-            FROM match_player_stats mps
-            JOIN events e ON mps.event_id=e.id
-            LEFT JOIN players p ON mps.player_id=p.id
-            WHERE mps.team_id=? AND e.tournament_id=?
-              AND strftime('%Y', datetime(e.date_ts,'unixepoch','localtime'))=?
-              AND mps.goals>0
-            GROUP BY mps.player_id ORDER BY g DESC LIMIT 3
-        """, (ss_id, tid_filter, latest_yr))
-        top_scorers = [{"id": r[0], "name": r[1], "goals": r[2]} for r in cur.fetchall()]
+        top_scorers = [{"id": pid, "name": nm or "?", "goals": g} for pid, (g, nm) in sorted(
+            goal_totals(conn, [tid_filter], latest_yr, team_id=ss_id).items(), key=lambda kv: (-kv[1][0], kv[0]))[:3]]
 
         avg_gf = ((hgf or 0)+(agf or 0)) / (total_g or 1)
         avg_ga = ((hga or 0)+(aga or 0)) / (total_g or 1)
@@ -7473,6 +7465,14 @@ def _top_performer_rows(year, league, keep_pcts=False):
             n_official += 1
         else:
             x["src"] = "sofa"
+
+    # ③ 골 = 경기 기록(goal_events) — SofaScore 가 끊겨도 득점 순위가 갱신되도록(2026-12-21). 도움은 위 값 유지.
+    ltid = _league_tid(league)
+    goals = goal_totals(conn, [ltid] if ltid else [_LEAGUE_TID_BY_KEY["K1"], _LEAGUE_TID_BY_KEY["K2"]],
+                        year if str(year).isdigit() else None)
+    for x in all_rows:
+        x["goals"] = goals.get(x["player_id"], (0, None))[0]
+        x["attack_pts"] = x["goals"] + x["assists"]
 
     _tp_apply_scores(all_rows, keep_pcts=keep_pcts)
     conn.close()
@@ -12302,7 +12302,7 @@ def league_season_summary():
     gm = lambda g: {"date": datetime.fromtimestamp(g[0]).strftime("%Y-%m-%d"), "home": tname(g[1]), "away": tname(g[2]),
                     "score": f"{g[3]}-{g[4]}"}
 
-    # 개인 TOP — 공식 골·도움 + 종합 점수 (시즌 리뷰와 같은 캐시 키)
+    # 개인 TOP — 경기 기록 골 · 공식 도움 + 종합 점수 (시즌 리뷰와 같은 캐시 키)
     ck = f"tp_rows:{year}"
     rows = _pcache_get(ck)
     if rows is None:
