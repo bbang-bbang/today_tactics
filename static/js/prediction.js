@@ -2203,10 +2203,10 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
                     <span class="ssb-afc" title="AFC/승격권 TOP ${afcCount}">
                         ${top.map(t => `${ttEsc(t.name)} ${t.afc_pct}%`).join(" · ")}
                     </span>
-                    <span class="ssb-divider">·</span>
+                    ${bot.some(t => t.rel_pct == null) ? "" : `<span class="ssb-divider">·</span>
                     <span class="ssb-rel" title="강등 위험">
                         ⚠ ${bot.map(t => `${ttEsc(t.name)} ${t.rel_pct}%`).join(" · ")}
-                    </span>
+                    </span>`}
                 </div>`;
         };
         el.innerHTML = `

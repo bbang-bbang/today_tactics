@@ -9154,8 +9154,8 @@ def insights_card_rankings():
         ph = ",".join("?" * len(kk_ids))
         team_league_cond = f"AND t.id IN ({ph})"
         team_league_params = tuple(kk_ids)
-    # LIMIT 동적: K1=12, K2=17, all=29 (전체 노출)
-    team_limit = {"k1": 12, "k2": 17}.get(league, 29)
+    # 리그의 모든 팀 노출 — 시즌마다 팀 수가 바뀌므로(2027 K1 14팀) 고정하지 않음(팀 필터는 위에서 적용)
+    team_limit = len(TEAMS)
     e_ts_cond = ts_cond  # e.date_ts 기준 (이미 e.* 참조)
     # synthetic event(SofaScore 미매칭, 9자리 ID) 제외 — 정규 매치 ID는 8자리 1500만대
     team_rows = conn.execute(f"""
@@ -11758,7 +11758,7 @@ def season_simulation():
     # 결과 산출
     n_teams = len(team_list)
     afc_top = 4 if league == "k1" else 2  # K1 상위 4 AFC, K2 상위 2 승격
-    rel_bot = 2 if league == "k1" else 2  # 강등권
+    rel_bot = _relegation_slots(league, n_teams)  # 강등권 (규정 미정이면 None)
 
     results = []
     for t in team_list:
@@ -11767,7 +11767,7 @@ def season_simulation():
         total = sum(counts)
         win_pct = counts[0] / total * 100 if total else 0
         afc_pct = sum(counts[:afc_top]) / total * 100 if total else 0
-        rel_pct = sum(counts[n_teams - rel_bot:]) / total * 100 if total else 0
+        rel_pct = sum(counts[n_teams - rel_bot:]) / total * 100 if total and rel_bot else 0
         avg_pos = sum((i + 1) * c for i, c in enumerate(counts)) / total if total else None
         results.append({
             "slug": t, "name": info.get("short") or t,
@@ -11775,7 +11775,7 @@ def season_simulation():
             "current_played": standings[t]["played"],
             "win_pct": round(win_pct, 1),
             "afc_pct": round(afc_pct, 1),
-            "rel_pct": round(rel_pct, 1),
+            "rel_pct": round(rel_pct, 1) if rel_bot else None,
             "avg_pos": round(avg_pos, 1) if avg_pos else None,
             "median_pos": _median_position(counts),
             "position_dist": counts,  # 1위~N위 횟수
@@ -11799,6 +11799,12 @@ def season_simulation():
 # A팀이 항상 1~6위, B팀이 7~12위. 메인 순위표는 공식 API라 이미 반영 — 자체 계산(시뮬·승강 PO·시즌 리뷰)용.
 _K1_SPLIT_GAMES = 33
 _K1_SPLIT_TOP = 6
+_K1_SPLIT_TEAMS = 12   # 2027부터 14팀 · 3라운드 39경기 · 파이널 라운드 없음(2025-12 연맹 이사회)
+
+
+def _relegation_slots(league, n_teams):
+    """시뮬레이션의 '강등권' 팀 수. 2026 형식(K1 12팀·K2 17팀)만 안다 — 2027 승강 인원은 미정이라 None."""
+    return 2 if n_teams == {"k1": 12, "k2": 17}.get(league) else None
 
 
 def _k1_split_set(games, teams):
@@ -11808,7 +11814,7 @@ def _k1_split_set(games, teams):
     for h, a, *_ in games:
         if h in cnt: cnt[h] += 1
         if a in cnt: cnt[a] += 1
-    if not cnt or min(cnt.values()) < _K1_SPLIT_GAMES or max(cnt.values()) <= _K1_SPLIT_GAMES:
+    if len(cnt) != _K1_SPLIT_TEAMS or min(cnt.values()) < _K1_SPLIT_GAMES or max(cnt.values()) <= _K1_SPLIT_GAMES:
         return None
     seen = {t: 0 for t in teams}
     tb = {t: [0, 0, 0] for t in teams}

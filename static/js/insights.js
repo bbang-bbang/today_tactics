@@ -1764,7 +1764,7 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
     el.innerHTML = list.map((d) => {
       if (!d || !d.ready) return `<div class="ins-adv-empty">시뮬레이션 데이터 부족</div>`;
       const rows = d.teams.map((t) => `<tr><td class="ins-xl-team">${ttEsc(t.name)}</td><td>${t.current_pts}</td>`
-        + `<td>${t.win_pct}%</td><td>${t.afc_pct}%</td><td>${t.rel_pct}%</td><td>${t.avg_pos}</td></tr>`).join("");
+        + `<td>${t.win_pct}%</td><td>${t.afc_pct}%</td><td>${t.rel_pct == null ? '<span title="승강 규정 미정">미정</span>' : t.rel_pct + "%"}</td><td>${t.avg_pos}</td></tr>`).join("");
       return `<div class="ins-adv-sub-h">${ttEsc(d.league)} 현재 시즌 <span class="ins-clutch-hint">${d.n_simulations}회 시뮬레이션 · 남은 ${d.pending_games}경기</span></div>`
         + `<div class="ins-top-scroll"><table class="ins-table ins-xl-table"><thead><tr><th>팀</th><th>현재 승점</th><th>우승</th>`
         + `<th>${d.league === "K1" ? "AFC권" : "승격권"}</th><th>강등</th><th>평균 순위</th></tr></thead><tbody>${rows}</tbody></table></div>`;
