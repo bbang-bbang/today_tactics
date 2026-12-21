@@ -576,7 +576,7 @@ def _official_ok():
     assert_(d['coverage']['official_games'] == d['player']['games'], '커버리지 정합')
 qa('공식 리포트 구조·범위', _official_ok)
 def _official_goals_not_below_raw():
-    # 득점 보정은 공식 값을 줄이지 않는다: 리포트 골 수 >= 공식 원본 합, goals_adjusted.added = 차이
+    # 리포트 골은 경기 득점 기록 기준 — 공식 원본 합과의 차이(음수 가능)가 goals_adjusted.added 와 같아야 한다
     c2 = sqlite3.connect('players.db'); c2.row_factory = sqlite3.Row
     if not c2.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kleague_player_map'").fetchone():
         return
@@ -590,8 +590,8 @@ def _official_goals_not_below_raw():
     d = get(f'/api/player-stat-report-official?playerId={r["sid"]}&year=2026')
     assert_(d.get('official') is True, '득점 1위 선수 공식 리포트 없음')
     g = d['player']['goals']; add = d['goals_adjusted']['added']
-    assert_(g >= r['s'] and g - r['s'] == add, f'골 {g} / 원본 {r["s"]} / 보정 {add}')
-qa('공식 리포트 득점 보정은 원본을 줄이지 않음', _official_goals_not_below_raw)
+    assert_(g - r['s'] == add, f'골 {g} / 원본 {r["s"]} / 보정 {add}')
+qa('공식 리포트 득점 보정 내역 정합', _official_goals_not_below_raw)
 def _official_404():
     try:
         urllib.request.urlopen(base + '/api/player-stat-report-official?name=%EC%97%86%EB%8A%94%EC%84%A0%EC%88%98xyz', timeout=10)

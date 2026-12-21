@@ -309,9 +309,10 @@ function prShortDate(d) { return String(d == null ? "" : d).replace(/^\d{2}(\d{2
             ? `<li>공식 기록 <b>${cov.official_games}경기</b> · SofaScore 기록 ${cov.sofa_games}경기 — 수집 범위·선수 연결 차이로 경기 수가 다를 수 있습니다.</li>` : "";
 
         const ga = d.goals_adjusted || {};
-        const adjNote = ga.added > 0
-            ? `<li><b>이 선수는 득점 ${ga.added}골(${ga.games}경기)이 보정되어 있습니다.</b> 공식 기록에서 빠진 골을 경기 기록으로 채운 값입니다.</li>` : "";
-        const goalBadgeTitle = ga.added > 0 ? ` title="공식 기록 ${p.goals - ga.added}골 + 경기 기록으로 보정 ${ga.added}골"` : "";
+        const adjSign = ga.added > 0 ? "+" : "";
+        const adjNote = ga.games > 0
+            ? `<li><b>이 선수는 ${ga.games}경기의 득점이 공식 선수 기록과 다릅니다</b>(합계 ${adjSign}${ga.added}골). 경기 득점 기록 값을 보여 줍니다.</li>` : "";
+        const goalBadgeTitle = ga.games > 0 ? ` title="공식 선수 기록 ${p.goals - ga.added}골 · 경기 득점 기록 ${p.goals}골"` : "";
 
         body.innerHTML = srcToggle("official") + `
         <div class="pr-card pr-info-card">
@@ -363,7 +364,7 @@ function prShortDate(d) { return String(d == null ? "" : d).replace(/^\d{2}(\d{2
                 <li>출전 시간은 <b>추가시간 포함 실제 시간</b>(풀타임 ≈ 98분)이라, 90분 환산값이 SofaScore 탭보다 약 8% 낮게 나옵니다.</li>
                 <li>태클·인터셉트·드리블·경합·볼 회수 등은 <b>공식 정의</b>라 SofaScore 탭 수치와 직접 비교하지 마세요. 백분위도 공식 기록을 가진 선수끼리만 계산합니다.</li>
                 <li>'기록 없음'은 공식이 해당 지표를 집계하지 않는 경우(예: 골키퍼 공중볼)입니다. 0으로 보지 마세요.</li>
-                <li><b>득점은 보정된 값</b>입니다. 공식 기록은 추가시간 득점 등을 일부 빠뜨리는데(다시 받아도 동일), 최종 스코어와 맞는 경기 기록으로 부족분만 채웠습니다. 누가 넣었는지 모호한 경기는 건드리지 않습니다.</li>
+                <li><b>득점은 경기 득점 기록 기준</b>입니다(득점 순위와 같은 값, 자책골 제외). 공식 선수 기록은 추가시간 득점 등을 일부 빠뜨립니다.</li>
                 ${adjNote}
                 ${covNote}
             </ul>

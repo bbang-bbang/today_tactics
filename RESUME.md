@@ -28,7 +28,7 @@
 - 이적 소식 분류·팀 귀속('서울E' = 이랜드) 교정. `fill_korean_names.py` 경남 팀 ID 오타 수정(`analysis/verify_team_ids.py`).
 
 **남은 일**
-- [x] 득점 순위·득점자 목록을 `goal_events` 기준으로(12/21 승인·적용, `goal_source.py` · 검증 `analysis/verify_goal_source.py`) — TOP 퍼포머·리그 총평·시즌 리뷰·영입 추천 표시 골, 경기 예측 득점 TOP3, 팀 분석 득점 기여. **도움은 `goal_events`에 정보가 없어 그대로**(SofaScore 중단 시 2025~ 공식 기록이 85% 이상일 때만 대체). 선수 개인 상세·백분위·종합 점수는 변경 없음.
+- [x] 득점 순위·득점자 목록을 `goal_events` 기준으로(12/21 승인·적용, `goal_source.py` · 검증 `analysis/verify_goal_source.py`) — TOP 퍼포머·리그 총평·시즌 리뷰·영입 추천 표시 골, 경기 예측 득점 TOP3, 팀 분석 득점 기여. **도움은 `goal_events`에 정보가 없어 그대로**(SofaScore 중단 시 2025~ 공식 기록이 85% 이상일 때만 대체). (12/21 추가) **선수 상세도 같은 기준**: 리포트 2종(공식 리포트는 경기 기록과 양방향 일치 — `official_goal_diff`)·분석 모달·인사이트 선수 상세·상대팀별(`goal_expr`). 백분위 계산 방식·종합 점수·분석 모달 레이더는 변경 없음.
 - [ ] 이용 약관 확인(SofaScore·kleague.com·Open-Meteo) — 사람이 확인. 결과에 따라 공식 전환·폴백 설계 순서 결정.
 - [ ] 2027 K1 14팀·K2 15팀 구성 연맹 발표와 대조(PO 결과 외 추가 승강 없음 가정).
 - [ ] 2027 첫 경기 뒤: 팀 소속 자동 전환·`/api/results` 화면·크론 로그 확인.

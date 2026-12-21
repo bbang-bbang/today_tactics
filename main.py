@@ -182,7 +182,7 @@ def invalidate_api_cache():
 from flask import Flask, render_template, jsonify, request, session, redirect, url_for
 from overseas_formation import player_formations as _os_player_formations, formation_family as _formation_family
 from team_xg import team_xg_table as _team_xg_table, xg_coverage as _xg_coverage, XG_MIN_GAMES as _XG_MIN_GAMES
-from goal_source import goal_totals
+from goal_source import goal_totals, goal_expr, official_goal_diff
 from team_xg import recent_form as _xg_recent_form
 from team_xg import half_split_predictiveness as _xg_predictiveness, validation_rows as _xg_validation_rows, _pearson as _xg_pearson, r_ci95 as _xg_r_ci95
 from squad_value import squad_value_table as _squad_value_table
@@ -5401,7 +5401,7 @@ def get_player_stat_report():
     cur.execute(f"""
         SELECT COUNT(*) games,
                SUM(mps.minutes_played) mins,
-               SUM(mps.goals) goals, SUM(mps.assists) assists,
+               SUM({goal_expr('mps')}) goals, SUM(mps.assists) assists,
                SUM(mps.total_shots) shots, SUM(mps.shots_on_target) sot,
                AVG(mps.expected_goals) xg_avg,
                AVG(mps.accurate_passes_pct) pass_pct,
@@ -5484,7 +5484,7 @@ def get_player_stat_report():
     cur.execute(f"""
         SELECT mps.player_id,
                SUM(mps.minutes_played)              mins,
-               SUM(mps.goals)                       goals,
+               SUM({goal_expr('mps')})              goals,
                SUM(mps.assists)                     assists,
                SUM(mps.total_shots)                 shots,
                SUM(mps.shots_on_target)             sot,
@@ -5709,10 +5709,10 @@ def get_player_stat_report():
     radar = [{"label": RADAR_LABELS.get(k, k), "pctile": pctile.get(k, 50)} for k in radar_keys]
 
     # 최근 5경기 폼
-    cur.execute("""
+    cur.execute(f"""
         SELECT e.date_ts,
                CASE WHEN mps.is_home=1 THEN e.away_team_id ELSE e.home_team_id END opp_id,
-               mps.goals, mps.assists, mps.rating, mps.result, mps.is_home,
+               {goal_expr('mps')}, mps.assists, mps.rating, mps.result, mps.is_home,
                e.home_score, e.away_score,
                mps.tackles, mps.interceptions, mps.clearances, mps.aerial_won,
                mps.saves, mps.shots_on_target, mps.key_passes
@@ -5796,57 +5796,9 @@ def get_player_stat_report():
 # 기존 /api/player-stat-report 는 변경하지 않는다(롤백 = 이 블록 제거).
 _KPM_POS_TO_BROAD = {"GK": "G", "DF": "D", "MF": "M", "FW": "F"}
 def _kpm_goal_adjust(cur, where_sql, params):
-    """공식 선수 기록의 득점 누락 보정량 {(event_id, 공식 선수ID): 추가할 골 수}.
-
-    공식 playerDetail.goal 은 추가시간 득점 등을 일부 빠뜨린다(공식 API 재호출에도 동일 — 공식 쪽 한계).
-    경기 기록(goal_events, 최종 스코어와 일치 검증됨)으로 메우되, 이중 집계를 막기 위해 '경기·팀 단위 부족분' 안에서만:
-      부족분 = 팀 스코어 - 그 팀에 인정된 자책골 - 공식 선수 득점 합
-      · 부족분이 없으면 보정 없음(공식·경기 기록이 득점자를 다르게 적은 경기에서 이중 집계 방지)
-      · 경기 기록이 공식보다 많이 적은 선수들의 차이 합이 부족분 이하일 때만 그 차이를 보정
-        (부족분보다 크면 누가 넣었는지 모호 → 건드리지 않는다)
-    (2026-11-06) 포털이 선수 상세 기록을 통째로 공개하지 않은 경기(매핑은 있는데 공식 행 0개)는
-      그 경기의 공식 골이 0이므로 경기 기록 득점자 골을 그대로 더한다(이중 집계 불가).
-    where_sql 은 호출부의 고정 문자열(events 별칭 e 사용), 값은 params 로 바인딩."""
-    base = " FROM kleague_player_match k JOIN events e ON e.id = k.event_id WHERE " + where_sql
-    rows = cur.execute("SELECT k.event_id, k.is_home, k.player_kid, COALESCE(k.goals, 0)" + base, params).fetchall()
-    # 공식 기록이 통째로 없는 종료 경기 — 포털 매핑은 있으나 선수 상세 미공개
-    unpublished = {r[0] for r in cur.execute(
-        "SELECT e.id FROM events e WHERE " + where_sql + " AND e.home_score IS NOT NULL "
-        "AND EXISTS (SELECT 1 FROM kleague_event_map x WHERE x.sofa_event_id = e.id) "
-        "AND NOT EXISTS (SELECT 1 FROM kleague_player_match k2 WHERE k2.event_id = e.id)", params)}
-    if not rows and not unpublished:
-        return {}
-    ge = {}
-    for eid, kid, n in cur.execute(
-            "SELECT g.event_id, mp.player_kid, COUNT(*) FROM goal_events g "
-            "JOIN kleague_player_map mp ON mp.sofa_player_id = g.player_id JOIN events e ON e.id = g.event_id "
-            "WHERE g.is_own_goal = 0 AND " + where_sql + " GROUP BY g.event_id, mp.player_kid", params):
-        ge[(eid, kid)] = n
-    og = {(eid, ih): n for eid, ih, n in cur.execute(
-        "SELECT g.event_id, g.is_home, COUNT(*) FROM goal_events g JOIN events e ON e.id = g.event_id "
-        "WHERE g.is_own_goal = 1 AND " + where_sql + " GROUP BY g.event_id, g.is_home", params)}
-    score = {r[0]: (r[1], r[2]) for r in cur.execute(
-        "SELECT e.id, e.home_score, e.away_score FROM events e WHERE " + where_sql, params)}
-    teams = {}
-    for eid, ih, kid, g in rows:
-        t = teams.setdefault((eid, ih), {"sum": 0, "gaps": {}})
-        t["sum"] += g
-        gap = ge.get((eid, kid), 0) - g
-        if gap > 0:
-            t["gaps"][kid] = gap
-    out = {}
-    for (eid, ih), t in teams.items():
-        sc = score.get(eid)
-        if not sc or sc[0] is None or sc[1] is None or not t["gaps"]:
-            continue
-        deficit = (sc[0] if ih else sc[1]) - og.get((eid, ih), 0) - t["sum"]
-        if 0 < sum(t["gaps"].values()) <= deficit:
-            for kid, gap in t["gaps"].items():
-                out[(eid, kid)] = gap
-    for (eid, kid), n in ge.items():
-        if eid in unpublished:
-            out[(eid, kid)] = n
-    return out
+    """공식 선수 기록의 골 보정량 — 경기 기록(goal_events, 득점 순위와 같은 기준)과 일치시킨다(2026-12-21).
+    공식은 추가시간 득점 등을 빠뜨리거나 득점자를 다르게 적어 음수도 나온다. 규칙: goal_source.official_goal_diff"""
+    return official_goal_diff(cur, where_sql, params)
 
 
 _KPM_SUM_COLS = ("goals", "assists", "shots", "shots_on_target", "passes", "passes_acc", "key_passes",
@@ -6158,9 +6110,9 @@ def get_player_analytics():
     available_years = [r[0] for r in cur.fetchall()]
 
     # 시즌별 집계
-    cur.execute("""
+    cur.execute(f"""
         SELECT strftime('%Y', datetime(e.date_ts,'unixepoch','localtime')) yr,
-               COUNT(*) games, SUM(mps.goals) goals, SUM(mps.assists) assists,
+               COUNT(*) games, SUM({goal_expr('mps')}) goals, SUM(mps.assists) assists,
                AVG(mps.rating) rating, SUM(mps.minutes_played) minutes
         FROM match_player_stats mps JOIN events e ON mps.event_id=e.id
         WHERE mps.player_id=? AND e.tournament_id=?
@@ -6175,7 +6127,7 @@ def get_player_analytics():
     # 월별 분석
     cur.execute(f"""
         SELECT CAST(strftime('%m', datetime(e.date_ts,'unixepoch','localtime')) AS INTEGER) mn,
-               COUNT(*) games, SUM(mps.goals) goals, SUM(mps.assists) assists,
+               COUNT(*) games, SUM({goal_expr('mps')}) goals, SUM(mps.assists) assists,
                AVG(mps.rating) rating
         FROM match_player_stats mps JOIN events e ON mps.event_id=e.id
         WHERE mps.player_id=? AND e.tournament_id=? {year_clause}
@@ -6188,10 +6140,10 @@ def get_player_analytics():
     ]
 
     # 최근 10경기 폼
-    cur.execute("""
+    cur.execute(f"""
         SELECT e.date_ts,
                CASE WHEN mps.is_home=1 THEN e.away_team_id ELSE e.home_team_id END opp_id,
-               mps.goals, mps.assists, mps.rating, mps.result, mps.is_home,
+               {goal_expr('mps')}, mps.assists, mps.rating, mps.result, mps.is_home,
                e.home_score, e.away_score
         FROM match_player_stats mps JOIN events e ON mps.event_id=e.id
         WHERE mps.player_id=? AND e.tournament_id=? AND e.date_ts IS NOT NULL
@@ -6316,7 +6268,7 @@ def get_player_analytics():
     cur.execute(f"""
         SELECT e.date_ts,
                CASE WHEN mps.is_home=1 THEN e.away_team_id ELSE e.home_team_id END opp_id,
-               mps.goals, mps.assists, mps.rating, mps.is_home,
+               {goal_expr('mps')}, mps.assists, mps.rating, mps.is_home,
                e.home_score, e.away_score,
                mps.shots_on_target, mps.key_passes,
                mps.tackles + mps.interceptions, mps.saves
@@ -6353,7 +6305,7 @@ def get_player_analytics():
 
     # 전체 집계 (헤더용)
     cur.execute(f"""
-        SELECT COUNT(*), SUM(mps.goals), SUM(mps.assists), AVG(mps.rating), SUM(mps.minutes_played),
+        SELECT COUNT(*), SUM({goal_expr('mps')}), SUM(mps.assists), AVG(mps.rating), SUM(mps.minutes_played),
                SUM(mps.yellow_cards), SUM(mps.red_cards)
         FROM match_player_stats mps JOIN events e ON mps.event_id=e.id
         WHERE mps.player_id=? AND e.tournament_id=? {year_clause}
@@ -7439,20 +7391,6 @@ def _top_performer_rows(year, league, keep_pcts=False):
                     "WHERE e.date_ts >= ? AND e.date_ts < ? AND e.tournament_id IN (" + pt + ") AND k.minutes > 0 "
                     "AND m.sofa_player_id IN (" + ph + ") GROUP BY m.sofa_player_id", (ys, ye, *tids, *pids)):
                 official[sid] = (g_ or 0, a_ or 0, n_ or 0)
-            # 공식 선수 기록이 빠뜨린 득점(추가시간 득점 등)은 공식 선수 리포트와 같은 규칙(_kpm_goal_adjust)으로 보정 —
-            # 이 앱의 두 화면(TOP 퍼포머·선수 리포트)에서 같은 선수의 골 수가 달라지지 않게 한다.
-            adj_pid = {}
-            if official:
-                cur_ = conn.cursor()
-                adj = _kpm_goal_adjust(cur_, "e.date_ts >= ? AND e.date_ts < ? AND e.tournament_id IN (" + pt + ")", (ys, ye, *tids))
-                if adj:
-                    kid2sofa = {kid: sid for kid, sid in cur_.execute(
-                        "SELECT player_kid, sofa_player_id FROM kleague_player_map WHERE sofa_player_id IS NOT NULL")}
-                    for (_eid, kid), g_ in adj.items():
-                        if kid in kid2sofa:
-                            adj_pid[kid2sofa[kid]] = adj_pid.get(kid2sofa[kid], 0) + g_
-                for sid, (g_, a_, n_) in list(official.items()):
-                    official[sid] = (g_ + adj_pid.get(sid, 0), a_, n_)
         except sqlite3.OperationalError:
             official = {}                                       # 구 DB(공식 테이블 없음) → SofaScore 값 그대로
     for x in all_rows:
@@ -10998,7 +10936,7 @@ def insights_player_detail():
                e.home_team_id, e.away_team_id, e.home_team_name, e.away_team_name,
                e.home_score, e.away_score, m.is_home,
                m.minutes_played, m.rating,
-               m.goals, COALESCE(m.expected_goals, 0) as xg,
+               {goal_expr('m')} as goals, COALESCE(m.expected_goals, 0) as xg,
                m.total_passes, m.accurate_passes, m.accurate_passes_pct,
                m.key_passes, m.assists,
                m.tackles, COALESCE(m.interceptions, 0) as interceptions,
@@ -11058,7 +10996,7 @@ def insights_player_detail():
         SELECT COUNT(*) as games,
                SUM(minutes_played) as mins,
                ROUND(AVG(rating), 2) as avg_rating,
-               SUM(goals) as goals,
+               SUM({goal_expr('m')}) as goals,
                ROUND(SUM(COALESCE(expected_goals,0)), 2) as xg_sum,
                SUM(assists) as assists,
                SUM(key_passes) as key_passes,
@@ -11564,13 +11502,13 @@ def get_player_vs_teams():
 
     conn = sqlite3.connect(DB_PATH)
     conn.row_factory = sqlite3.Row
-    rows = conn.execute("""
+    rows = conn.execute(f"""
         SELECT
             CASE WHEN mps.is_home=1 THEN e.away_team_id ELSE e.home_team_id END AS opp_ss_id,
             COUNT(*)                    AS games,
-            SUM(mps.goals)              AS goals,
+            SUM({goal_expr('mps')})     AS goals,
             SUM(mps.assists)            AS assists,
-            SUM(mps.goals+mps.assists)  AS ga,
+            SUM({goal_expr('mps')}+mps.assists)  AS ga,
             AVG(mps.rating)             AS avg_rating,
             AVG(mps.minutes_played)     AS avg_mins,
             SUM(mps.shots_on_target)    AS sot,
