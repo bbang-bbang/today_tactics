@@ -7467,11 +7467,17 @@ def _top_performer_rows(year, league, keep_pcts=False):
             x["src"] = "sofa"
 
     # ③ 골 = 경기 기록(goal_events) — SofaScore 가 끊겨도 득점 순위가 갱신되도록(2026-12-21). 도움은 위 값 유지.
-    #    명단과 같은 범위로 센다: 팀 = 현재 리그 목록(league_params), 대회 = K1·K2 둘 다(승강 팀의 지난 시즌 골은 당시 리그에 있음).
-    goals = goal_totals(conn, [_LEAGUE_TID_BY_KEY["K1"], _LEAGUE_TID_BY_KEY["K2"]],
-                        year if str(year).isdigit() else None, team_ids=league_params)
+    #    골 범위 = 그 행의 경기 수를 센 범위와 같게:
+    #    · 공식 기록 행: 해당 리그 대회 전체(시즌 중 이적 전 팀 포함)
+    #    · 나머지 행(승강 팀의 지난 시즌 등): 현재 리그 팀(league_params)이 K1·K2 에서 넣은 골
+    both = [_LEAGUE_TID_BY_KEY["K1"], _LEAGUE_TID_BY_KEY["K2"]]
+    goal_year = year if str(year).isdigit() else None
+    ltid = _league_tid(league)
+    by_league = goal_totals(conn, [ltid] if ltid else both, goal_year)
+    by_team = goal_totals(conn, both, goal_year, team_ids=league_params)
     for x in all_rows:
-        x["goals"] = goals.get(x["player_id"], (0, None))[0]
+        src = by_league if x["src"] == "official" else by_team
+        x["goals"] = src.get(x["player_id"], (0, None))[0]
         x["attack_pts"] = x["goals"] + x["assists"]
 
     _tp_apply_scores(all_rows, keep_pcts=keep_pcts)
