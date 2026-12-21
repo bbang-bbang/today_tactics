@@ -7256,6 +7256,25 @@ body.pr-expanded-lock {
 @media (max-width: 1100px) { .rc-ctls { margin-left: 0; } .rc-table .rc-sub { display: none; } }
 /* 좁은 화면: 영입 추천 표가 페이지 가로폭을 밀어내지 않도록 표 자체를 가로 스크롤 */
 @media (max-width: 700px) { .rc-table { display: block; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; } }
+/* 폰(<=600px): 후보 1명 = 카드 1장 — 가로 스크롤 없이 모든 값이 보임. 열 이름은 td[data-l], 정렬 버튼은 카드 위 줄 */
+@media (max-width: 600px) {
+    .rc-table, .rc-table thead, .rc-table tbody { display: block; overflow: visible; }
+    .rc-table thead tr { display: flex; flex-wrap: wrap; gap: 6px; }
+    .rc-table thead th { display: none; padding: 0; border: 0; }
+    .rc-table thead th[aria-sort] { display: block; }
+    .rc-table .rc-sort { min-height: 36px; padding: 4px 10px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.14); }
+    .rc-table .rc-sort.is-on { border-color: #facc15; }
+    .rc-table tbody tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; position: relative;
+        margin-top: 8px; padding: 10px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; }
+    .rc-table tbody td { padding: 0; border: 0; min-width: 0; }
+    .rc-table td.rc-idx { position: absolute; top: 6px; right: 8px; }
+    .rc-table td:nth-child(2), .rc-table td:nth-child(3) { grid-column: 1 / -1; }
+    .rc-table td:nth-child(2) { padding-right: 64px; }
+    .rc-table .rc-sub { display: block; }
+    .rc-table td[data-l] { white-space: normal; }
+    .rc-table td[data-l]::before { content: attr(data-l); display: block; color: #94a3b8; font-size: 12px; }
+    .rc-table .rc-pbar { width: 32px; }
+}
 
 /* ── 시즌 리뷰 (팀 탭) ── */
 .sr-wrap { padding: 4px 8px 16px; color: #e3eaff; font-size: 12px; line-height: 1.5; }

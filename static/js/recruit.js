@@ -172,15 +172,15 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
     }
     function mvCell(c) {
         const t = mvText(c);
-        return t ? `<td class="rc-num" title="Transfermarkt 추정 시장가치${c.mv_date ? " (" + ttEsc(c.mv_date) + " 기준)" : ""}">${ttEsc(t)}</td>`
-            : `<td class="rc-num rc-muted" title="시장가치 정보 없음">–</td>`;
+        return t ? `<td class="rc-num" data-l="시장가치" title="Transfermarkt 추정 시장가치${c.mv_date ? " (" + ttEsc(c.mv_date) + " 기준)" : ""}">${ttEsc(t)}</td>`
+            : `<td class="rc-num rc-muted" data-l="시장가치" title="시장가치 정보 없음">–</td>`;
     }
     function ctCell(c) {
         const cu = c.contract_until;
-        if (!cu) return `<td class="rc-num rc-muted" title="계약 정보 없음">–</td>`;
+        if (!cu) return `<td class="rc-num rc-muted" data-l="계약" title="계약 정보 없음">–</td>`;
         const d = new Date(cu + "T00:00:00"), lim = new Date(); lim.setFullYear(lim.getFullYear() + 1);
         const soon = !isNaN(d) && d >= new Date() && d <= lim;
-        return `<td class="rc-num${soon ? " rc-ct" : ""}" title="Transfermarkt 계약 만료일 ${ttEsc(cu)} (2026-06 무렵 기준, 이후 재계약 미반영)">${soon ? "⏳ " : ""}${ttEsc(cu.slice(0, 7))}</td>`;
+        return `<td class="rc-num${soon ? " rc-ct" : ""}" data-l="계약" title="Transfermarkt 계약 만료일 ${ttEsc(cu)} (2026-06 무렵 기준, 이후 재계약 미반영)">${soon ? "⏳ " : ""}${ttEsc(cu.slice(0, 7))}</td>`;
     }
 
     function needTable(tbl, n) {
@@ -198,12 +198,12 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
                 <td><button type="button" class="rc-plink rc-name" data-rc-player="${c.player_id}">${ttEsc(c.name)}</button>
                     <span class="rc-sub">${ttEsc(c.nationality || "")}${physHtml(c)}${c.detail_est ? " · 포지션 추정" : ""}</span></td>
                 <td>${ttEsc(c.team || "")} <span class="rc-lg rc-lg-${ttEsc(c.league)}">${ttEsc(c.league)}</span>${k1EquivHtml(c)}</td>
-                <td class="rc-num">${c.age ?? "-"}</td>
-                <td class="rc-num">${c.mins.toLocaleString()}<span class="rc-muted">분</span></td>
-                <td class="rc-num">${c.goals ?? 0}·${c.assists ?? 0}</td>
-                ${focusKeys.map(k => `<td class="rc-num">${bar(c.focus_pcts[k])}${c.focus_pcts[k] ?? "-"}</td>`).join("")}
-                <td class="rc-num">${c.score}</td>
-                <td class="rc-num rc-fit"><b>${c.fit}</b></td>
+                <td class="rc-num" data-l="나이">${c.age ?? "-"}</td>
+                <td class="rc-num" data-l="출전">${c.mins.toLocaleString()}<span class="rc-muted">분</span></td>
+                <td class="rc-num" data-l="골·도움">${c.goals ?? 0}·${c.assists ?? 0}</td>
+                ${n.weak_metrics.map(({ key: k, label }) => `<td class="rc-num" data-l="${ttEsc(label)}">${bar(c.focus_pcts[k])}${c.focus_pcts[k] ?? "-"}</td>`).join("")}
+                <td class="rc-num" data-l="종합">${c.score}</td>
+                <td class="rc-num rc-fit" data-l="적합도"><b>${c.fit}</b></td>
                 ${mvCell(c)}${ctCell(c)}
             </tr>`).join("");
         return `<table class="rc-table">
@@ -286,14 +286,14 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
                 ? `<span class="rc-sub rc-os-form${c.fam_match && !c.fam_match.n ? " is-miss" : ""}"${c.fam_match ? ` title="포메이션을 확인할 수 있는 선발 ${c.fam_match.tot}경기 중 ${ttEsc(c.fam_match.family)} 계열 ${c.fam_match.n}경기 — 세부 포지션 '선발 N'과는 집계 기준이 다를 수 있음"` : ""}>${ttEsc(osFormText(c))}</span>` : ""}</td>
             <td>${ttEsc(c.team || "")} <span class="rc-lg" title="${ttEsc(c.league)}">${ttEsc(c.country || "")} ${OS_TIER[c.tier] || ""}</span>
                 <span class="rc-sub">${ttEsc(c.league)}${c.season_label ? ` · <b class="rc-os-season">${ttEsc(c.season_label)}</b>` : ""}${c.team_rank ? ` · 팀 ${c.team_rank}/${c.team_n}위` : ""}</span></td>
-            <td class="rc-num">${c.age ?? "-"}</td>
-            <td class="rc-num">${c.mins.toLocaleString()}<span class="rc-muted">분</span></td>
-            <td class="rc-num">${c.goals}·${c.assists}</td>
-            ${keys.map(k => `<td class="rc-num" title="${ttEsc(d.metric_labels[k])}: ${c.stats[k] ?? "-"}">${bar(c.pcts[k])}${c.pcts[k] ?? "-"}</td>`).join("")}
-            <td class="rc-num">${c.raw}</td>
+            <td class="rc-num" data-l="나이">${c.age ?? "-"}</td>
+            <td class="rc-num" data-l="출전">${c.mins.toLocaleString()}<span class="rc-muted">분</span></td>
+            <td class="rc-num" data-l="골·도움">${c.goals}·${c.assists}</td>
+            ${keys.map(k => `<td class="rc-num" data-l="${ttEsc(d.metric_labels[k])}" title="${ttEsc(d.metric_labels[k])}: ${c.stats[k] ?? "-"}">${bar(c.pcts[k])}${c.pcts[k] ?? "-"}</td>`).join("")}
+            <td class="rc-num" data-l="종합">${c.raw}</td>
             ${c.factor === 1 || c.adj === c.raw
-                ? `<td class="rc-num rc-muted" title="리그 수준 보정 없음(계수 1.0) — 종합과 같은 값">–</td>`
-                : `<td class="rc-num rc-fit" title="리그 내 점수 ${c.raw} × 리그 수준 계수 ${c.factor} (추정)"><b>${c.adj}</b></td>`}
+                ? `<td class="rc-num rc-muted" data-l="보정" title="리그 수준 보정 없음(계수 1.0) — 종합과 같은 값">–</td>`
+                : `<td class="rc-num rc-fit" data-l="보정" title="리그 내 점수 ${c.raw} × 리그 수준 계수 ${c.factor} (추정)"><b>${c.adj}</b></td>`}
             ${mvCell(c)}${ctCell(c)}</tr>`).join("");
         return `<table class="rc-table"><thead><tr><th scope="col" title="보정 점수 순위 · ☆ 후보 목록에 담기">#</th><th scope="col">후보</th><th scope="col">소속</th>
             ${sortTh("나이", "age", tbl, "", "asc")}${sortTh("출전", "mins", tbl, "")}${sortTh("골·도움", "ga", tbl, "골+도움 합으로 정렬")}
@@ -335,10 +335,10 @@ function ttEsc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, c => (
             <td><button type="button" class="rc-plink rc-name" data-rc-player="${c.player_id}">${ttEsc(c.name)}</button>
                 <span class="rc-sub">${ttEsc(c.pos || "")}${c.nationality ? " · " + ttEsc(c.nationality) : ""}${physHtml(c)}${mvHtml(c)}</span></td>
             <td>${ttEsc(c.team || "")} <span class="rc-lg rc-lg-${ttEsc(c.league)}">${ttEsc(c.league)}</span>${k1EquivHtml(c)}</td>
-            <td class="rc-num">${c.age ?? "-"}</td>
-            <td class="rc-num">${c.mins.toLocaleString()}<span class="rc-muted">분</span></td>
-            ${cols.map(([k]) => { const v = (c.focus_pcts || c.profile || {})[k]; return `<td class="rc-num">${bar(v)}${v ?? "-"}</td>`; }).join("")}
-            <td class="rc-num rc-fit"><b>${c[scoreKey]}</b></td></tr>`).join("");
+            <td class="rc-num" data-l="나이">${c.age ?? "-"}</td>
+            <td class="rc-num" data-l="출전">${c.mins.toLocaleString()}<span class="rc-muted">분</span></td>
+            ${cols.map(([k, l]) => { const v = (c.focus_pcts || c.profile || {})[k]; return `<td class="rc-num" data-l="${ttEsc(l)}">${bar(v)}${v ?? "-"}</td>`; }).join("")}
+            <td class="rc-num rc-fit" data-l="${ttEsc(scoreLabel)}"><b>${c[scoreKey]}</b></td></tr>`).join("");
         return `<table class="rc-table"><thead><tr><th scope="col" title="☆ 후보 목록에 담기">#</th><th scope="col">후보</th><th scope="col">소속</th>
             <th scope="col">나이</th><th scope="col">출전</th>
             ${cols.map(([, l]) => `<th scope="col" title="같은 리그 필드 플레이어 전체 중 백분위(포지션 무관)">${ttEsc(l)}</th>`).join("")}
