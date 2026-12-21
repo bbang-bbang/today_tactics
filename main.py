@@ -2983,7 +2983,7 @@ def get_team_insights():
         HAVING SUM(mps.assists) > 0
     """, (ss_id, tid, ss_id, ss_id, *yp))
     contrib = {pid: {"name": nm, "g": 0, "a": a or 0} for pid, nm, a in cur.fetchall()}
-    for pid, (g, nm) in goal_totals(conn, [tid], year, team_id=ss_id).items():
+    for pid, (g, nm) in goal_totals(conn, [tid], year, team_ids=[ss_id]).items():
         contrib.setdefault(pid, {"name": nm or "?", "g": 0, "a": 0})["g"] = g
     scorers = sorted(contrib.values(), key=lambda x: (-x["g"], -x["a"], x["name"]))[:8]
 
@@ -3521,7 +3521,7 @@ def get_match_prediction():
         _row = cur.fetchone()
         latest_yr = _row[0] if _row and _row[0] else str(datetime.now().year)
         top_scorers = [{"id": pid, "name": nm or "?", "goals": g} for pid, (g, nm) in sorted(
-            goal_totals(conn, [tid_filter], latest_yr, team_id=ss_id).items(), key=lambda kv: (-kv[1][0], kv[0]))[:3]]
+            goal_totals(conn, [tid_filter], latest_yr, team_ids=[ss_id]).items(), key=lambda kv: (-kv[1][0], kv[0]))[:3]]
 
         avg_gf = ((hgf or 0)+(agf or 0)) / (total_g or 1)
         avg_ga = ((hga or 0)+(aga or 0)) / (total_g or 1)
@@ -7467,9 +7467,9 @@ def _top_performer_rows(year, league, keep_pcts=False):
             x["src"] = "sofa"
 
     # ③ 골 = 경기 기록(goal_events) — SofaScore 가 끊겨도 득점 순위가 갱신되도록(2026-12-21). 도움은 위 값 유지.
-    ltid = _league_tid(league)
-    goals = goal_totals(conn, [ltid] if ltid else [_LEAGUE_TID_BY_KEY["K1"], _LEAGUE_TID_BY_KEY["K2"]],
-                        year if str(year).isdigit() else None)
+    #    명단과 같은 범위로 센다: 팀 = 현재 리그 목록(league_params), 대회 = K1·K2 둘 다(승강 팀의 지난 시즌 골은 당시 리그에 있음).
+    goals = goal_totals(conn, [_LEAGUE_TID_BY_KEY["K1"], _LEAGUE_TID_BY_KEY["K2"]],
+                        year if str(year).isdigit() else None, team_ids=league_params)
     for x in all_rows:
         x["goals"] = goals.get(x["player_id"], (0, None))[0]
         x["attack_pts"] = x["goals"] + x["assists"]
